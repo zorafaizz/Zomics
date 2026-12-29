@@ -7,6 +7,7 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import eu.kanade.tachiyomi.BuildConfig
+import eu.kanade.tachiyomi.core.security.BackupPassphraseCrypto
 import eu.kanade.tachiyomi.data.backup.BackupFileValidator
 import eu.kanade.tachiyomi.data.backup.BackupWriter
 import eu.kanade.tachiyomi.data.backup.create.creators.CategoriesBackupCreator
@@ -21,6 +22,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
+import eu.kanade.tachiyomi.data.backup.telegram.TelegramSecretStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.datetime.LocalDate
@@ -59,6 +61,7 @@ class BackupCreator(
     private val extensionStoresBackupCreator: ExtensionStoresBackupCreator,
     private val sourcesBackupCreator: SourcesBackupCreator,
     private val backupFileValidator: BackupFileValidator,
+    private val telegramSecretStore: TelegramSecretStore,
     private val timeZoneContext: TimeZoneContext,
 ) {
     @AssistedFactory
@@ -66,10 +69,10 @@ class BackupCreator(
         fun create(isAutoBackup: Boolean): BackupCreator
     }
 
-    suspend fun backup(uri: Uri, options: BackupOptions): String {
+    suspend fun backup(uri: Uri, options: BackupOptions, isTelegramBackup: Boolean = false): String {
         var file: UniFile? = null
         try {
-            file = if (isAutoBackup) {
+            file = if (isAutoBackup && !isTelegramBackup) {
                 // Get dir of file and create
                 val dir = UniFile.fromUri(context, uri)
 
@@ -92,6 +95,7 @@ class BackupCreator(
 
             val nonFavoriteManga = if (options.readEntries) mangaRepository.getReadMangaNotInLibrary() else emptyList()
             val backupManga = backupMangas(getFavorites.await() + nonFavoriteManga, options)
+            val encryptedTelegramToken = resolveEncryptedTelegramToken(options, isTelegramBackup)
 
             file.openOutputStream()
                 .also {
@@ -113,6 +117,7 @@ class BackupCreator(
                             backupPreferences = backupAppPreferences(options),
                             backupExtensionStores = backupExtensionStores(options),
                             backupSourcePreferences = backupSourcePreferences(options),
+                            encryptedTelegramToken = encryptedTelegramToken,
                         ),
                     )
                     if (writer.isEmpty) {
@@ -124,7 +129,7 @@ class BackupCreator(
             // Make sure it's a valid backup file
             val _ = backupFileValidator.validate(fileUri)
 
-            if (isAutoBackup) {
+            if (isAutoBackup && !isTelegramBackup) {
                 backupPreferences.lastAutoBackupTimestamp.set(Clock.System.now().toEpochMilliseconds())
             }
 
@@ -168,6 +173,18 @@ class BackupCreator(
         if (!options.sourceSettings) return emptyList()
 
         return preferenceBackupCreator.createSource(includePrivatePreferences = options.privateSettings)
+    }
+
+    private fun resolveEncryptedTelegramToken(options: BackupOptions, isTelegramBackup: Boolean): String? {
+        if (!options.appSettings) return null
+        val passphrase = if (isAutoBackup || isTelegramBackup) {
+            telegramSecretStore.getPassphrase()
+        } else {
+            telegramSecretStore.consumePendingCreatePassphrase()
+        } ?: return null
+        if (passphrase.isEmpty()) return null
+        val botToken = telegramSecretStore.getBotToken() ?: return null
+        return BackupPassphraseCrypto.encrypt(botToken, passphrase)
     }
 
     companion object {

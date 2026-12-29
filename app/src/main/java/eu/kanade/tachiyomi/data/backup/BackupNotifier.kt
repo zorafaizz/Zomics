@@ -89,6 +89,39 @@ class BackupNotifier(
         }
     }
 
+    fun showTelegramBackupProgress(): NotificationCompat.Builder {
+        val builder = with(progressNotificationBuilder) {
+            setContentTitle(context.stringResource(MR.strings.telegram_backup_progress_title))
+            setProgress(0, 0, true)
+        }
+
+        builder.show(Notifications.ID_TELEGRAM_BACKUP_PROGRESS)
+
+        return builder
+    }
+
+    fun showTelegramBackupComplete(fileName: String) {
+        context.cancelNotification(Notifications.ID_TELEGRAM_BACKUP_PROGRESS)
+
+        with(completeNotificationBuilder) {
+            setContentTitle(context.stringResource(MR.strings.telegram_backup_complete_title))
+            setContentText(fileName)
+            clearActions()
+            show(Notifications.ID_TELEGRAM_BACKUP_COMPLETE)
+        }
+    }
+
+    fun showTelegramBackupError(error: String?) {
+        context.cancelNotification(Notifications.ID_TELEGRAM_BACKUP_PROGRESS)
+
+        with(completeNotificationBuilder) {
+            setContentTitle(context.stringResource(MR.strings.telegram_backup_error_title))
+            setContentText(error)
+            clearActions()
+            show(Notifications.ID_TELEGRAM_BACKUP_COMPLETE)
+        }
+    }
+
     @Synchronized
     @IgnorableReturnValue
     fun showRestoreProgress(

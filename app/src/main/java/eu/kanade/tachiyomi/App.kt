@@ -148,6 +148,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         }
 
         setupNotificationChannels()
+        eu.kanade.tachiyomi.data.backup.telegram.TelegramBackupWorker.setupTask(this)
 
         val zoraLockManager = graph.zoraLockManager
         val coverCache = graph.coverCache

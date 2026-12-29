@@ -13,6 +13,8 @@ import eu.kanade.tachiyomi.data.backup.models.IntPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.LongPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.StringSetPreferenceValue
+import eu.kanade.tachiyomi.data.backup.restore.restorers.CategoriesRestorer
+import eu.kanade.tachiyomi.data.backup.telegram.TelegramBackupWorker
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
 import eu.kanade.tachiyomi.source.sourcePreferences
 import tachiyomi.core.common.preference.AndroidPreferenceStore
@@ -41,6 +43,7 @@ class PreferenceRestorer(
 
         LibraryUpdateWorker.setupTask(context)
         BackupCreateWorker.setupTask(context)
+        TelegramBackupWorker.setupTask(context)
     }
 
     suspend fun restoreSource(preferences: List<BackupSourcePreferences>) {

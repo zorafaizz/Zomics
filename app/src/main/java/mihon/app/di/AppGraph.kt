@@ -21,6 +21,9 @@ import eu.kanade.tachiyomi.core.security.ZoraLockManager
 import eu.kanade.tachiyomi.core.security.ZoraLockPreferences
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateWorker
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreWorker
+import eu.kanade.tachiyomi.data.backup.telegram.TelegramBackupClient
+import eu.kanade.tachiyomi.data.backup.telegram.TelegramBackupWorker
+import eu.kanade.tachiyomi.data.backup.telegram.TelegramSecretStore
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
@@ -71,6 +74,7 @@ interface AppGraph : ViewModelGraph {
     fun inject(libraryUpdateWorker: LibraryUpdateWorker)
     fun inject(backupRestoreWorker: BackupRestoreWorker)
     fun inject(backupCreateWorker: BackupCreateWorker)
+    fun inject(telegramBackupWorker: TelegramBackupWorker)
     fun inject(delayedTrackingUpdateWorker: DelayedTrackingUpdateWorker)
     fun inject(downloadWorker: DownloadWorker)
     fun inject(notificationReceiver: NotificationReceiver)
@@ -89,6 +93,8 @@ interface AppGraph : ViewModelGraph {
     val sourcePreferences: SourcePreferences
     val trackPreferences: TrackPreferences
     val backupPreferences: BackupPreferences
+    val telegramSecretStore: TelegramSecretStore
+    val telegramBackupClient: TelegramBackupClient
     val storagePreferences: StoragePreferences
     val privacyPreferences: PrivacyPreferences
     val securityPreferences: SecurityPreferences

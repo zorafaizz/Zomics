@@ -50,12 +50,17 @@ class BackupFileValidator(
             .map { it.name }
             .sorted()
 
-        return Results(missingSources, missingTrackers)
+        return Results(
+            missingSources = missingSources,
+            missingTrackers = missingTrackers,
+            hasEncryptedTelegramToken = !backup.encryptedTelegramToken.isNullOrBlank(),
+        )
     }
 
     data class Results(
         val missingSources: List<String>,
         val missingTrackers: List<String>,
+        val hasEncryptedTelegramToken: Boolean = false,
     )
 
     // Only the field validation reads, so decoding skips the rest of each entry

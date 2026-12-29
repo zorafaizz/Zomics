@@ -5,6 +5,7 @@ import android.net.Uri
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import eu.kanade.tachiyomi.core.security.BackupPassphraseCrypto
 import eu.kanade.tachiyomi.data.backup.BackupDecoder
 import eu.kanade.tachiyomi.data.backup.BackupNotifier
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
@@ -16,6 +17,7 @@ import eu.kanade.tachiyomi.data.backup.restore.restorers.CategoriesRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.ExtensionStoreRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.PreferenceRestorer
+import eu.kanade.tachiyomi.data.backup.telegram.TelegramSecretStore
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
 import kotlinx.coroutines.CoroutineScope
@@ -60,6 +62,7 @@ class BackupRestorer(
     private val backupDecoder: BackupDecoder,
     private val sourceManager: SourceManager,
     private val stubSourceRepository: StubSourceRepository,
+    private val telegramSecretStore: TelegramSecretStore,
     private val timeZoneContext: TimeZoneContext,
 ) {
 
@@ -157,6 +160,29 @@ class BackupRestorer(
 
             // TODO: optionally trigger online library + tracker update
         }
+
+        restoreTelegramTokenIfPresent(backup.encryptedTelegramToken, options.appSettings)
+    }
+
+    private fun restoreTelegramTokenIfPresent(
+        encryptedToken: String?,
+        restoreAppSettings: Boolean,
+    ) {
+        val passphrase = telegramSecretStore.consumePendingRestorePassphrase()
+        if (!restoreAppSettings || encryptedToken.isNullOrBlank()) return
+
+        if (passphrase.isNullOrEmpty()) {
+            errors.add(Clock.System.now() to context.stringResource(MR.strings.telegram_restore_passphrase_skipped))
+            return
+        }
+
+        val decrypted = BackupPassphraseCrypto.decrypt(encryptedToken, passphrase)
+        if (decrypted.isNullOrBlank()) {
+            errors.add(Clock.System.now() to context.stringResource(MR.strings.telegram_restore_wrong_passphrase))
+            return
+        }
+
+        telegramSecretStore.setBotToken(decrypted)
     }
 
     // Without a stub, a source that isn't installed has no name for the next backup to write

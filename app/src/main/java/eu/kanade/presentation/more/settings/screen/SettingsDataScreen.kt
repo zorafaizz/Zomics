@@ -5,25 +5,40 @@ import android.net.Uri
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MultiChoiceSegmentedButtonRow
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +49,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.hippo.unifile.UniFile
 import eu.kanade.presentation.more.settings.Preference
@@ -43,6 +61,9 @@ import eu.kanade.presentation.more.settings.widget.PrefsHorizontalPadding
 import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateWorker
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreWorker
+import eu.kanade.tachiyomi.data.backup.telegram.TelegramBackupClient
+import eu.kanade.tachiyomi.data.backup.telegram.TelegramBackupWorker
+import eu.kanade.tachiyomi.data.backup.telegram.TelegramSecretStore
 import eu.kanade.tachiyomi.data.export.LibraryExporter
 import eu.kanade.tachiyomi.data.export.LibraryExporter.ExportOptions
 import eu.kanade.tachiyomi.util.system.DeviceUtil
@@ -62,17 +83,22 @@ import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.RestoreBackupRoute
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
+import mihon.icons.materialsymbols.roundedfilled.Visibility
+import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.storage.displayablePath
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.backup.service.BackupPreferences
+import tachiyomi.domain.backup.service.TelegramBackupFrequency
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.storage.service.StoragePreferences
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.TextButton
+import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
+import java.util.Locale
 
 @Serializable
 data object SettingsDataScreen : SearchableSettings {
@@ -107,6 +133,7 @@ data object SettingsDataScreen : SearchableSettings {
             Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_storage_location_info)),
 
             getBackupAndRestoreGroup(backupPreferences = backupPreferences),
+            getTelegramBackupGroup(backupPreferences = backupPreferences),
             getDataGroup(),
             getExportGroup(),
         )
@@ -275,6 +302,342 @@ data object SettingsDataScreen : SearchableSettings {
         )
     }
 
+    private sealed interface TelegramDialog {
+        data object BotToken : TelegramDialog
+        data object Passphrase : TelegramDialog
+        data object ScheduleTime : TelegramDialog
+    }
+
+    @Composable
+    private fun getTelegramBackupGroup(backupPreferences: BackupPreferences): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        val telegramSecretStore = remember { context.appGraph.telegramSecretStore }
+        val telegramBackupClient = remember { context.appGraph.telegramBackupClient }
+
+        val tokenCiphertext by backupPreferences.telegramBotTokenCiphertext.collectAsState()
+        val passphraseCiphertext by backupPreferences.telegramBackupPassphraseCiphertext.collectAsState()
+        val chatId by backupPreferences.telegramChatId.collectAsState()
+        val hour by backupPreferences.telegramBackupHour.collectAsState()
+        val minute by backupPreferences.telegramBackupMinute.collectAsState()
+        val lastTimestamp by backupPreferences.telegramLastBackupTimestamp.collectAsState()
+        val lastStatus by backupPreferences.telegramLastBackupStatus.collectAsState()
+        val isManualBackupRunning by remember {
+            TelegramBackupWorker.observeManualRunning(context)
+        }.collectAsState(initial = false)
+
+        var isTestingSend by remember { mutableStateOf(false) }
+        var activeDialog by remember { mutableStateOf<TelegramDialog?>(null) }
+
+        activeDialog?.let { dialog ->
+            when (dialog) {
+                TelegramDialog.BotToken -> TelegramSecretDialog(
+                    title = stringResource(MR.strings.telegram_bot_token),
+                    info = stringResource(MR.strings.telegram_bot_token_dialog_info),
+                    label = stringResource(MR.strings.telegram_bot_token_hint),
+                    hasExisting = tokenCiphertext.isNotBlank(),
+                    onSave = { value ->
+                        telegramSecretStore.setBotToken(value)
+                        context.toast(MR.strings.telegram_saved_toast)
+                    },
+                    onClear = {
+                        telegramSecretStore.clearBotToken()
+                        context.toast(MR.strings.telegram_saved_toast)
+                    },
+                    onDismiss = { activeDialog = null },
+                )
+                TelegramDialog.Passphrase -> TelegramSecretDialog(
+                    title = stringResource(MR.strings.telegram_passphrase),
+                    info = stringResource(MR.strings.telegram_passphrase_dialog_info),
+                    label = stringResource(MR.strings.telegram_passphrase_hint),
+                    hasExisting = passphraseCiphertext.isNotBlank(),
+                    onSave = { value ->
+                        telegramSecretStore.setPassphrase(value)
+                        context.toast(MR.strings.telegram_saved_toast)
+                    },
+                    onClear = {
+                        telegramSecretStore.clearPassphrase()
+                        context.toast(MR.strings.telegram_saved_toast)
+                    },
+                    onDismiss = { activeDialog = null },
+                )
+                TelegramDialog.ScheduleTime -> TelegramTimePickerDialog(
+                    initialHour = hour,
+                    initialMinute = minute,
+                    onConfirm = { pickedHour, pickedMinute ->
+                        backupPreferences.telegramBackupHour.set(pickedHour)
+                        backupPreferences.telegramBackupMinute.set(pickedMinute)
+                        TelegramBackupWorker.setupTask(context)
+                        context.toast(MR.strings.telegram_saved_toast)
+                    },
+                    onDismiss = { activeDialog = null },
+                )
+            }
+        }
+
+        val lastTimeLabel = if (lastTimestamp > 0L) {
+            relativeTimeSpanString(lastTimestamp)
+        } else {
+            stringResource(MR.strings.telegram_status_never)
+        }
+        val statusLabel = lastStatus.ifBlank { stringResource(MR.strings.telegram_status_idle) }
+        val formattedTime = remember(hour, minute) {
+            String.format(Locale.US, "%02d:%02d", hour.coerceIn(0, 23), minute.coerceIn(0, 59))
+        }
+
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.telegram_backup_group),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = backupPreferences.telegramBackupEnabled,
+                    title = stringResource(MR.strings.telegram_backup_enable),
+                    subtitle = stringResource(MR.strings.telegram_backup_enable_summary),
+                    onValueChanged = { enabled ->
+                        backupPreferences.telegramBackupEnabled.set(enabled)
+                        TelegramBackupWorker.setupTask(context)
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.telegram_bot_token),
+                    subtitle = if (tokenCiphertext.isNotBlank()) {
+                        stringResource(MR.strings.telegram_bot_token_set)
+                    } else {
+                        stringResource(MR.strings.telegram_bot_token_unset)
+                    },
+                    onClick = { activeDialog = TelegramDialog.BotToken },
+                ),
+                Preference.PreferenceItem.EditTextPreference(
+                    preference = backupPreferences.telegramChatId,
+                    title = stringResource(MR.strings.telegram_chat_id),
+                    subtitle = chatId.ifBlank { stringResource(MR.strings.telegram_chat_id_unset) },
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.telegram_passphrase),
+                    subtitle = if (passphraseCiphertext.isNotBlank()) {
+                        stringResource(MR.strings.telegram_passphrase_set)
+                    } else {
+                        stringResource(MR.strings.telegram_passphrase_unset)
+                    },
+                    onClick = { activeDialog = TelegramDialog.Passphrase },
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = backupPreferences.telegramBackupFrequency,
+                    entries = mapOf(
+                        TelegramBackupFrequency.DAILY to stringResource(MR.strings.telegram_freq_daily),
+                        TelegramBackupFrequency.WEEKLY to stringResource(MR.strings.telegram_freq_weekly),
+                    ),
+                    title = stringResource(MR.strings.telegram_frequency),
+                    onValueChanged = { freq ->
+                        backupPreferences.telegramBackupFrequency.set(freq)
+                        TelegramBackupWorker.setupTask(context)
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.telegram_schedule_time),
+                    subtitle = formattedTime,
+                    onClick = { activeDialog = TelegramDialog.ScheduleTime },
+                ),
+                Preference.PreferenceItem.CustomPreference(
+                    title = stringResource(MR.strings.telegram_backup_now),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = PrefsHorizontalPadding, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+                    ) {
+                        OutlinedButton(
+                            modifier = Modifier.weight(1f),
+                            enabled = !isTestingSend && !isManualBackupRunning,
+                            onClick = {
+                                val token = telegramSecretStore.getBotToken().orEmpty()
+                                val targetChat = backupPreferences.telegramChatId.get().trim()
+                                scope.launch {
+                                    isTestingSend = true
+                                    when (val res = telegramBackupClient.testConnection(token, targetChat)) {
+                                        TelegramBackupClient.SendResult.Success -> {
+                                            context.toast(MR.strings.telegram_test_success)
+                                        }
+                                        is TelegramBackupClient.SendResult.RetryableError -> {
+                                            context.toast(
+                                                context.stringResource(MR.strings.telegram_test_failed, res.message),
+                                            )
+                                        }
+                                        is TelegramBackupClient.SendResult.PermanentError -> {
+                                            context.toast(
+                                                context.stringResource(MR.strings.telegram_test_failed, res.message),
+                                            )
+                                        }
+                                    }
+                                    isTestingSend = false
+                                }
+                            },
+                        ) {
+                            if (isTestingSend) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text(stringResource(MR.strings.telegram_test_send))
+                        }
+                        Button(
+                            modifier = Modifier.weight(1f),
+                            enabled = !isManualBackupRunning && !isTestingSend,
+                            onClick = {
+                                if (!telegramSecretStore.hasBotToken() ||
+                                    backupPreferences.telegramChatId.get().isBlank()
+                                ) {
+                                    context.toast(MR.strings.telegram_status_missing_config)
+                                    return@Button
+                                }
+                                TelegramBackupWorker.runNow(context)
+                                context.toast(MR.strings.telegram_backup_enqueued)
+                            },
+                        ) {
+                            if (isManualBackupRunning) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(stringResource(MR.strings.telegram_backup_running))
+                            } else {
+                                Text(stringResource(MR.strings.telegram_backup_now))
+                            }
+                        }
+                    }
+                },
+                Preference.PreferenceItem.InfoPreference(
+                    stringResource(MR.strings.telegram_backup_status_line, lastTimeLabel, statusLabel) +
+                        "\n\n" +
+                        stringResource(MR.strings.telegram_backup_info),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun TelegramSecretDialog(
+        title: String,
+        info: String,
+        label: String,
+        hasExisting: Boolean,
+        onSave: (String) -> Unit,
+        onClear: () -> Unit,
+        onDismiss: () -> Unit,
+    ) {
+        val textState = rememberTextFieldState()
+        var hidden by remember { mutableStateOf(true) }
+
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(title) },
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+                ) {
+                    Text(
+                        text = info,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedSecureTextField(
+                        modifier = Modifier.fillMaxWidth(),
+                        state = textState,
+                        label = { Text(label) },
+                        trailingIcon = {
+                            IconButton(onClick = { hidden = !hidden }) {
+                                Icon(
+                                    imageVector = if (hidden) {
+                                        MaterialSymbols.RoundedFilled.Visibility
+                                    } else {
+                                        MaterialSymbols.RoundedFilled.VisibilityOff
+                                    },
+                                    contentDescription = null,
+                                )
+                            }
+                        },
+                        textObfuscationMode = if (hidden) {
+                            TextObfuscationMode.Hidden
+                        } else {
+                            TextObfuscationMode.Visible
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                        ),
+                    )
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (hasExisting) {
+                        TextButton(
+                            onClick = {
+                                onClear()
+                                onDismiss()
+                            },
+                        ) {
+                            Text(stringResource(MR.strings.telegram_action_clear))
+                        }
+                    }
+                    TextButton(
+                        enabled = textState.text.isNotBlank(),
+                        onClick = {
+                            onSave(textState.text.toString())
+                            onDismiss()
+                        },
+                    ) {
+                        Text(stringResource(MR.strings.action_save))
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(MR.strings.action_cancel))
+                }
+            },
+        )
+    }
+
+    @Composable
+    private fun TelegramTimePickerDialog(
+        initialHour: Int,
+        initialMinute: Int,
+        onConfirm: (Int, Int) -> Unit,
+        onDismiss: () -> Unit,
+    ) {
+        val state = rememberTimePickerState(
+            initialHour = initialHour.coerceIn(0, 23),
+            initialMinute = initialMinute.coerceIn(0, 59),
+            is24Hour = true,
+        )
+
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(MR.strings.telegram_schedule_time)) },
+            text = { TimePicker(state = state) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onConfirm(state.hour, state.minute)
+                        onDismiss()
+                    },
+                ) {
+                    Text(stringResource(MR.strings.action_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(MR.strings.action_cancel))
+                }
+            },
+        )
+    }
+
     @Composable
     private fun getDataGroup(): Preference.PreferenceGroup {
         val context = LocalContext.current
@@ -375,7 +738,7 @@ data object SettingsDataScreen : SearchableSettings {
                 options = exportOptions,
                 onConfirm = { options ->
                     exportOptions = options
-                    saveFileLauncher.launchOrToast(context, "mihon_library.csv")
+                    saveFileLauncher.launchOrToast(context, "zomics_library.csv")
                 },
                 onDismissRequest = { showDialog = false },
             )

@@ -4,19 +4,33 @@ import android.content.Context
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.withStyle
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
@@ -34,6 +48,7 @@ import eu.kanade.presentation.components.WarningBanner
 import eu.kanade.tachiyomi.data.backup.BackupFileValidator
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreWorker
 import eu.kanade.tachiyomi.data.backup.restore.RestoreOptions
+import eu.kanade.tachiyomi.data.backup.telegram.TelegramSecretStore
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +57,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mihon.core.navigation.LocalNavigator
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.roundedfilled.Visibility
+import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.LabeledCheckbox
 import tachiyomi.presentation.core.components.LazyColumnWithAction
@@ -56,6 +74,23 @@ fun RestoreBackupScreen(uri: String) {
     val viewModel =
         assistedMetroViewModel<RestoreBackupViewModel, RestoreBackupViewModel.Factory> { create(uri = uri) }
     val state by viewModel.state.collectAsState()
+    var showPassphrasePrompt by remember { mutableStateOf(false) }
+
+    if (showPassphrasePrompt) {
+        TelegramRestorePassphraseDialog(
+            onConfirm = { passphrase ->
+                showPassphrasePrompt = false
+                viewModel.startRestore(passphrase)
+                navigator.pop()
+            },
+            onSkipToken = {
+                showPassphrasePrompt = false
+                viewModel.startRestore(null)
+                navigator.pop()
+            },
+            onDismiss = { showPassphrasePrompt = false },
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -71,8 +106,12 @@ fun RestoreBackupScreen(uri: String) {
             actionLabel = stringResource(MR.strings.action_restore),
             actionEnabled = state.canRestore && state.options.canRestore(),
             onClickAction = {
-                viewModel.startRestore()
-                navigator.pop()
+                if (state.hasEncryptedTelegramToken && state.options.appSettings) {
+                    showPassphrasePrompt = true
+                } else {
+                    viewModel.startRestore(null)
+                    navigator.pop()
+                }
             },
         ) {
             if (DeviceUtil.isMiui && DeviceUtil.isMiuiOptimizationDisabled()) {
@@ -102,6 +141,69 @@ fun RestoreBackupScreen(uri: String) {
             }
         }
     }
+}
+
+@Composable
+private fun TelegramRestorePassphraseDialog(
+    onConfirm: (String?) -> Unit,
+    onSkipToken: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val passphraseState = rememberTextFieldState()
+    var hidden by remember { mutableStateOf(true) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(MR.strings.telegram_restore_passphrase_title)) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+            ) {
+                Text(
+                    text = stringResource(MR.strings.telegram_restore_passphrase_body),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedSecureTextField(
+                    modifier = Modifier.fillMaxWidth(),
+                    state = passphraseState,
+                    label = { Text(stringResource(MR.strings.telegram_restore_passphrase_label)) },
+                    trailingIcon = {
+                        IconButton(onClick = { hidden = !hidden }) {
+                            Icon(
+                                imageVector = if (hidden) {
+                                    MaterialSymbols.RoundedFilled.Visibility
+                                } else {
+                                    MaterialSymbols.RoundedFilled.VisibilityOff
+                                },
+                                contentDescription = null,
+                            )
+                        }
+                    },
+                    textObfuscationMode = if (hidden) {
+                        TextObfuscationMode.Hidden
+                    } else {
+                        TextObfuscationMode.Visible
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done,
+                    ),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(passphraseState.text.toString().takeIf { it.isNotEmpty() }) },
+            ) {
+                Text(stringResource(MR.strings.telegram_restore_all_btn))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onSkipToken) {
+                Text(stringResource(MR.strings.telegram_restore_skip_token_btn))
+            }
+        },
+    )
 }
 
 private fun LazyListScope.errorMessageItem(
@@ -173,6 +275,7 @@ private fun LazyListScope.errorMessageItem(
 class RestoreBackupViewModel(
     @Assisted private val uri: String,
     private val backupFileValidator: BackupFileValidator,
+    private val telegramSecretStore: TelegramSecretStore,
     private val context: Context,
 ) : ViewModel() {
 
@@ -200,7 +303,8 @@ class RestoreBackupViewModel(
         }
     }
 
-    fun startRestore() {
+    fun startRestore(telegramPassphrase: String?) {
+        telegramSecretStore.setPendingRestorePassphrase(telegramPassphrase)
         BackupRestoreWorker.start(
             workManager = context.workManager,
             uri = uri.toUri(),
@@ -215,6 +319,7 @@ class RestoreBackupViewModel(
             setError(
                 error = InvalidRestore(uri, e.message.toString()),
                 canRestore = false,
+                hasEncryptedTelegramToken = false,
             )
             return
         }
@@ -223,18 +328,24 @@ class RestoreBackupViewModel(
             setError(
                 error = MissingRestoreComponents(uri, results.missingSources, results.missingTrackers),
                 canRestore = true,
+                hasEncryptedTelegramToken = results.hasEncryptedTelegramToken,
             )
             return
         }
 
-        setError(error = null, canRestore = true)
+        setError(
+            error = null,
+            canRestore = true,
+            hasEncryptedTelegramToken = results.hasEncryptedTelegramToken,
+        )
     }
 
-    private fun setError(error: Any?, canRestore: Boolean) {
+    private fun setError(error: Any?, canRestore: Boolean, hasEncryptedTelegramToken: Boolean) {
         state.update {
             it.copy(
                 error = error,
                 canRestore = canRestore,
+                hasEncryptedTelegramToken = hasEncryptedTelegramToken,
             )
         }
     }
@@ -244,6 +355,7 @@ class RestoreBackupViewModel(
         val error: Any? = null,
         val canRestore: Boolean = false,
         val options: RestoreOptions = RestoreOptions(),
+        val hasEncryptedTelegramToken: Boolean = false,
     )
 }
 
