@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Crystal Z silhouette emerging from open comic book (safe zone 26..82) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M37,29 L71,29 L67,35.5 L49.5,57 L64.5,57 L61,63 L33.5,63 L37.5,56.5 L55,35 L33.5,35 Z" />
+    <!-- Open book left pages & cover -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M26,56 L52,65 L52,74 L26,65 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M26,68 L52,76.5 L52,80 L26,71.5 Z" />
+    <!-- Open book right pages & cover -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M82,56 L56,65 L56,74 L82,65 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M82,68 L56,76.5 L56,80 L82,71.5 Z" />
+    <!-- Book spine -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M51,65.5 L57,65.5 L57,80.5 C55,81.5 53,81.5 51,80.5 Z" />
+</vector>

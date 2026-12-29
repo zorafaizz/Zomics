@@ -1,0 +1,150 @@
+<div align="center">
+
+<img src="./docs/assets/zomics-logo.jpg" alt="Logo ZoMics" title="Logo ZoMics" width="120" style="border-radius: 24px;" />
+
+# ZoMics
+
+**Pembaca komik, manga, dan webtoon modern untuk Android berbahasa Indonesia — berbasis [Mihon](https://github.com/mihonapp/mihon) (Apache-2.0).**
+
+[![Versi](https://img.shields.io/badge/versi-v1.0.0--beta.1-4F6DF5?style=flat-square)](https://github.com/zorafaizz/Zomics/releases)
+[![Rilis GitHub](https://img.shields.io/github/v/release/zorafaizz/Zomics?include_prereleases&label=rilis&color=1F6FEB&style=flat-square)](https://github.com/zorafaizz/Zomics/releases)
+[![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-3DDC84?style=flat-square&logo=android&logoColor=white)](https://github.com/zorafaizz/Zomics)
+[![Kotlin & Compose](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Lisensi: Apache-2.0](https://img.shields.io/badge/Lisensi-Apache--2.0-0877d2?style=flat-square)](./LICENSE)
+
+[Fitur Utama](#fitur-utama) · [Tangkapan Layar](#tangkapan-layar) · [Cara Instal](#cara-instal) · [Pilihan APK](#pilihan-apk-per-arsitektur) · [Arsitektur](#arsitektur--alur-kerja) · [FAQ](#faq)
+
+</div>
+
+---
+
+## Fitur Utama
+
+- **Bahasa Indonesia Bawaan** — Pada instalasi pertama, seluruh antarmuka, dialog, notifikasi, dan halaman bantuan langsung tampil dalam bahasa Indonesia yang natural (tetap dapat diganti di Pengaturan).
+- **Pembaca Fleksibel & Zona Ketuk Kotatsu** — Mendukung mode baca *Halaman*, *Strip Panjang*, serta perender **WebGPU** beserta pengaturan grid zona ketuk kustom **3×3** ala Kotatsu.
+- **Zora-Lock (Mode Alter & Umpan)** — Nonaktif secara bawaan untuk keamanan instalasi baru. Saat diaktifkan, pengguna membuat kata kunci rahasia dan kata kunci umpan yang berbeda. Keduanya hanya disimpan secara lokal sebagai hash ber-salt (`PBKDF2WithHmacSHA256`), tidak pernah dicatat ke log maupun masuk file cadangan.
+- **Halaman Bantuan Offline & Tentang Ringkas** — Panduan penggunaan, FAQ, backup/restore, manajemen unduhan, dan *troubleshooting* tersedia penuh tanpa koneksi internet.
+- **Privasi Bersih Tanpa Telemetri** — Pelaporan telemetri dan analitik ke pihak ketiga dimatikan permanen, serta bebas dari tautan donasi maupun pelacak bawaan yang tidak diperlukan.
+- **Repositori Ekstensi Mandiri** — Tidak menyertakan repositori ekstensi bawaan; pengguna menambahkan repositori ekstensi pilihan sendiri secara sadar melalui menu **Jelajah → Ekstensi**.
+- **Pencadangan Lokal `.tachibk`** — Mendukung ekspor dan pemulihan pustaka, kategori, riwayat baca, status pelacak, dan pengaturan secara aman untuk pindah perangkat atau pembaruan bersih.
+
+---
+
+## Tangkapan Layar
+
+| Bantuan Offline | Tentang Aplikasi | Zora-Lock Bawaan | Setup Kode Zora-Lock |
+| :---: | :---: | :---: | :---: |
+| <img src="./docs/screenshots/bantuan.png" alt="Halaman Bantuan" width="210"/> | <img src="./docs/screenshots/tentang.png" alt="Halaman Tentang" width="210"/> | <img src="./docs/screenshots/zoralock-off.png" alt="Zora-Lock Nonaktif Bawaan" width="210"/> | <img src="./docs/screenshots/zoralock-dialog.png" alt="Dialog Pengaturan Kode Zora-Lock" width="210"/> |
+
+---
+
+## Cara Instal
+
+1. Buka halaman [**GitHub Releases**](https://github.com/zorafaizz/Zomics/releases) dan unduh APK sesuai arsitektur prosesor HP kamu (lihat tabel di bawah).
+2. *(Disarankan)* Verifikasi integritas file APK dengan berkas checksum `SHA256SUMS.txt` yang disertakan pada setiap rilis:
+   ```bash
+   sha256sum -c SHA256SUMS.txt
+   ```
+3. Buka file `.apk` di Android, lalu izinkan pemasangan aplikasi dari sumber tidak dikenal jika diminta.
+4. Ikuti panduan awal (*onboarding*) untuk memilih folder penyimpanan khusus ZoMics.
+5. Tambahkan repositori ekstensi pilihanmu sendiri lewat **Jelajah → Ekstensi → Repositori ekstensi**, atau langsung letakkan komik lokal di `<folder penyimpanan>/local/`.
+
+> **Catatan Migrasi dari Mihon / Build Lama:** ZoMics memakai `applicationId` tersendiri (`id.my.itsfaiz.zomics`) agar tidak menimpa aplikasi lama. Buat cadangan `.tachibk` di aplikasi lama, lalu pulihkan melalui **Lainnya → Data dan penyimpanan → Pulihkan cadangan**.
+
+---
+
+## Pilihan APK per Arsitektur
+
+| Varian APK | Arsitektur / ABI | Perangkat yang Cocok | Catatan |
+| :--- | :--- | :--- | :--- |
+| `app-arm64-v8a-release.apk` | `arm64-v8a` (64-bit ARM) | **Hampir semua HP Android modern** (contoh: POCO X6 Pro, Samsung S/A seri baru, Pixel, Xiaomi/Redmi keluaran 2018+) | **Paling direkomendasikan** — ukuran paling ringkas dan performa optimal |
+| `app-armeabi-v7a-release.apk` | `armeabi-v7a` (32-bit ARM) | HP Android lawas dengan OS 32-bit | Hanya untuk perangkat lama non-64-bit |
+| `app-x86_64-release.apk` | `x86_64` | Emulator Android PC (x86_64) & Chromebook 64-bit | Khusus perangkat/emulator x86_64 |
+| `app-x86-release.apk` | `x86` | Emulator Android 32-bit lawas | Jarang dibutuhkan di perangkat fisik |
+| `app-universal-release.apk` | Semua ABI | Jika ragu memilih arsitektur | Ukuran jauh lebih besar karena memuat seluruh pustaka ABI |
+
+<details>
+<summary>Cara mengecek arsitektur HP lewat Termux / ADB & detail penandatanganan rilis</summary>
+
+- Menggunakan ADB dari PC:
+  ```bash
+  adb shell getprop ro.product.cpu.abi
+  ```
+  Jika hasilnya `arm64-v8a`, unduh varian `app-arm64-v8a-release.apk`.
+- Seluruh APK rilis ditandatangani langsung di lingkungan build pribadi pengembang (Android Release Keystore `CN=Zora, OU=ZoMics`) — keystore tidak pernah diunggah ke repositori mana pun.
+- Pembaruan dalam aplikasi (*in-app updater*) akan diaktifkan setelah rilis publik pertama tersedia di `zorafaizz/Zomics`.
+
+</details>
+
+---
+
+## Arsitektur & Alur Kerja
+
+```mermaid
+flowchart TD
+    UI["Antarmuka Jetpack Compose (Material 3 · Bahasa Indonesia)"] --> Nav["Navigasi & Layar Fitur (Pustaka, Pembaca, Bantuan, Pengaturan)"]
+    Nav --> Reader["Pembaca Komik (Pager · Strip Panjang · WebGPU · Tap Zone 3x3)"]
+    Nav --> Security["Zora-Lock Manager (Mode Utama / Alter / Umpan)"]
+    Security --> Hasher["PBKDF2WithHmacSHA256 + 16-Byte Random Salt"]
+    Hasher --> LocalState["appStateKey Preferences (Tidak Masuk Backup/Log)"]
+    Nav --> Domain["Domain & Repository Layer"]
+    Domain --> Data["Data Layer (SQLDelight · Backup .tachibk · Unduhan)"]
+    Domain --> Ext["Source API & Ekstensi Eksternal (eu.kanade.tachiyomi.*)"]
+```
+
+<details>
+<summary>Detail mekanisme keamanan Zora-Lock & kompatibilitas backup</summary>
+
+1. **Nonaktif secara bawaan:** Instalasi baru memulai aplikasi tanpa penguncian aktif dan tanpa kata kunci bawaan.
+2. **Validasi wajib:** Saat mengaktifkan Zora-Lock, pengguna harus mengisi kata kunci utama dan kata kunci umpan yang tidak kosong dan berbeda.
+3. **Penyimpanan hash ber-salt:** Hanya hash `v1:<salt_b64>:<hash_b64>` yang disimpan di `Preference.appStateKey(...)`, sehingga `PreferenceBackupCreator` mengecualikan kunci tersebut bahkan ketika opsi preferensi privat dicentang.
+4. **Pemulihan aman lintas perangkat:** Ketika file `.tachibk` dipulihkan ke HP baru yang belum memiliki hash Zora-Lock lokal, aplikasi tidak akan mengunci pengguna di luar pustakanya (`isActive()` memerlukan hash aktif terkonfigurasi).
+
+</details>
+
+---
+
+## FAQ
+
+<details>
+<summary>Apakah file chapter yang sudah diunduh ikut masuk ke cadangan .tachibk?</summary>
+
+Tidak. Berkas `.tachibk` mencadangkan daftar komik pustaka, kategori, riwayat baca, progres chapter, pengaturan, dan daftar repositori ekstensi. File gambar/CBZ unduhan tidak dimasukkan agar ukuran file cadangan tetap ringan.
+
+</details>
+
+<details>
+<summary>Mengapa tidak ada repositori ekstensi yang otomatis terpasang?</summary>
+
+Untuk menjaga kebersihan distribusi kode sumber terbuka dan memberi kontrol penuh kepada pengguna, ZoMics tidak menanamkan repositori ekstensi apa pun secara bawaan. Kamu dapat menambahkan repositori ekstensi sendiri di **Jelajah → Ekstensi → Repositori ekstensi**. Jika kamu memperbarui dari versi lama yang sudah memiliki repositori buatanmu sendiri, repositori tersebut tidak akan dihapus.
+
+</details>
+
+<details>
+<summary>Bagaimana jika lupa kata kunci Zora-Lock?</summary>
+
+Karena kata kunci hanya disimpan dalam bentuk hash satu arah ber-salt, kata kunci asli tidak dapat dilihat kembali. Kamu dapat mematikan atau mengatur ulang kode melalui pengaturan **Keamanan dan privasi → Zora-Lock** (gunakan fitur kunci biometrik aplikasi bila diperlukan untuk melindungi akses ke pengaturan).
+
+</details>
+
+<details>
+<summary>Apakah data ekstensi dari Mihon tetap kompatibel?</summary>
+
+Ya. API ekstensi (`eu.kanade.tachiyomi.*`) dipertahankan tanpa diubah sehingga ekstensi yang kompatibel dengan Mihon tetap berjalan normal.
+
+</details>
+
+---
+
+## Pengembang & Kredit
+
+- **Pengembang ZoMics:** Zora ([GitHub](https://github.com/zorafaizz) · [Situs Web](https://itsfaiz.my.id) · [Telegram](https://t.me/zorafaiz))
+- **Kredit Proyek Induk:** Aplikasi ini **berbasis [Mihon](https://github.com/mihonapp/mihon)** (Apache-2.0) beserta proyek pendahulunya Tachiyomi dan seluruh kontributor open-source terkait.
+
+---
+
+## Penafian & Lisensi
+
+Pengembang aplikasi ini tidak memiliki afiliasi dengan penyedia konten mana pun, dan aplikasi ini tidak menghosting atau mendistribusikan konten komik apa pun.
+
+Dilindungi di bawah [**Apache License, Version 2.0**](./LICENSE). Berkas [`LICENSE`](./LICENSE) asli dari proyek induk dipertahankan sepenuhnya.
