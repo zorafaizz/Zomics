@@ -45,7 +45,7 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
     val graph by lazy { activity.appGraph }
     val downloadManager by lazy { graph.downloadManager }
 
-    private val scope = MainScope()
+    internal val scope = MainScope()
 
     /**
      * View pager used by this viewer. It's abstract to implement L2R, R2L and vertical pagers on
@@ -160,6 +160,7 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
     override fun destroy() {
         super.destroy()
         scope.cancel()
+        pager.children.filterIsInstance<PagerPageHolder>().toList().forEach { it.recycle() }
     }
 
     /**

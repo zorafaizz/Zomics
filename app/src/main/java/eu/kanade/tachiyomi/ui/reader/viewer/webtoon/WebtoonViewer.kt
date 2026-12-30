@@ -44,7 +44,7 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
     val downloadManager by lazy { graph.downloadManager }
     val readerPreferences by lazy { graph.readerPreferences }
 
-    private val scope = MainScope()
+    internal val scope = MainScope()
 
     /**
      * Recycler view used by this viewer.
@@ -220,6 +220,7 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
     override fun destroy() {
         super.destroy()
         scope.cancel()
+        pageViews.toList().forEach { it.recycle() }
     }
 
     /**

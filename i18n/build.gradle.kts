@@ -35,7 +35,12 @@ androidComponents {
         val task = tasks.register<GenerateLocalesConfigTask>("generate${variantName}LocalesConfig") {
             localeFiles.from(
                 layout.projectDirectory.dir("src/commonMain/moko-resources").asFileTree.matching {
-                    include("**/strings.xml", "**/plurals.xml")
+                    include(
+                        "base/strings.xml",
+                        "base/plurals.xml",
+                        "in/strings.xml",
+                        "in/plurals.xml",
+                    )
                 },
             )
         }

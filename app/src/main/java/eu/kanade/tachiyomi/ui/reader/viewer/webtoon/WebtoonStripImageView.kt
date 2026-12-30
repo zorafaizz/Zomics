@@ -9,6 +9,7 @@ import android.graphics.Rect
 import android.view.MotionEvent
 import android.view.View
 import eu.kanade.tachiyomi.data.coil.ImageDecoder
+import eu.kanade.tachiyomi.util.system.DeviceUtil
 import kotlin.math.roundToInt
 
 /**
@@ -17,6 +18,10 @@ import kotlin.math.roundToInt
  * Ignores all touch events, because the webtoon viewer handles all the gestures.
  */
 class WebtoonStripImageView(context: Context) : View(context) {
+
+    private val releaseThresholdBytes: Long = offscreenReleaseThresholdBytes(
+        isLowRamDevice = DeviceUtil.isLowRamDevice(context),
+    )
 
     private var strips: List<Bitmap> = emptyList()
     private var imageWidth = 0
@@ -62,7 +67,7 @@ class WebtoonStripImageView(context: Context) : View(context) {
     // The size stays, so the layout doesn't move while the page decodes again.
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
-        if (strips.sumOf { it.allocationByteCount.toLong() } > LARGE_PAGE_BYTES) {
+        if (strips.sumOf { it.allocationByteCount.toLong() } > releaseThresholdBytes) {
             releaseStrips()
             isReleasedOffScreen = true
         }
@@ -76,7 +81,7 @@ class WebtoonStripImageView(context: Context) : View(context) {
         }
     }
 
-    // A page's strips can be hundreds of MB, which would otherwise wait for a garbage collection to be freed
+    // A page's strips can be dozens of MB, which would otherwise wait for garbage collection to be freed.
     private fun releaseStrips() {
         val released = strips
         strips = emptyList()
@@ -107,6 +112,13 @@ class WebtoonStripImageView(context: Context) : View(context) {
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean = false
-}
 
-private const val LARGE_PAGE_BYTES = 64L * 1024 * 1024
+    companion object {
+        const val OFFSCREEN_RELEASE_BYTES_STANDARD = 16L * 1024 * 1024
+        const val OFFSCREEN_RELEASE_BYTES_LOW_RAM = 8L * 1024 * 1024
+
+        fun offscreenReleaseThresholdBytes(isLowRamDevice: Boolean): Long {
+            return if (isLowRamDevice) OFFSCREEN_RELEASE_BYTES_LOW_RAM else OFFSCREEN_RELEASE_BYTES_STANDARD
+        }
+    }
+}

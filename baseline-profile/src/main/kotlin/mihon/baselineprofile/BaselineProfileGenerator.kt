@@ -4,7 +4,6 @@ import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Rule
@@ -24,23 +23,33 @@ class BaselineProfileGenerator {
             pressHome()
             startActivityAndWait()
 
-            device.waitAndClick(By.text("Updates"))
+            device.waitAndClickAny("Pembaruan", "Updates")
             device.waitForIdle()
 
-            device.waitAndClick(By.text("History"))
+            device.waitAndClickAny("Riwayat", "History")
             device.waitForIdle()
 
-            device.waitAndClick(By.text("Browse"))
+            device.waitAndClickAny("Jelajahi", "Jelajah", "Browse")
             device.waitForIdle()
-            device.waitAndClick(By.text("Extensions"))
+            device.waitAndClickAny("Ekstensi", "Extensions")
             device.waitForIdle()
 
-            device.waitAndClick(By.text("More"))
+            device.waitAndClickAny("Lainnya", "More")
             device.waitForIdle()
         }
     }
 }
 
-private fun UiDevice.waitAndClick(by: BySelector) {
-    wait(Until.findObject(by), 60_000).click()
+private fun UiDevice.waitAndClickAny(vararg labels: String) {
+    val deadline = System.currentTimeMillis() + 30_000
+    while (System.currentTimeMillis() < deadline) {
+        for (label in labels) {
+            val target = findObject(By.text(label))
+            if (target != null) {
+                target.click()
+                return
+            }
+        }
+        wait(Until.findObject(By.text(labels.first())), 1_000)
+    }
 }

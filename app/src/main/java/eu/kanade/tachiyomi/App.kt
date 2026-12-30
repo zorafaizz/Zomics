@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Application
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -16,11 +17,15 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.preference.PreferenceManager
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.imageLoader
 import coil3.key.Keyer
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.allowRgb565
 import coil3.request.crossfade
+import coil3.request.maxBitmapSize
+import coil3.size.Precision
 import coil3.util.DebugLogger
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.createGraphFactory
@@ -35,6 +40,7 @@ import eu.kanade.tachiyomi.data.coil.BufferedSourceFetcher
 import eu.kanade.tachiyomi.data.coil.ChapterThumbnailImage
 import eu.kanade.tachiyomi.data.coil.CoverRequestInterceptor
 import eu.kanade.tachiyomi.data.coil.ExtensionIconFetcher
+import eu.kanade.tachiyomi.data.coil.ImageCachePolicy
 import eu.kanade.tachiyomi.data.coil.ImageDecoder
 import eu.kanade.tachiyomi.data.coil.InstalledExtensionIconKeyer
 import eu.kanade.tachiyomi.data.coil.InstalledSourceIconKeyer
@@ -68,6 +74,7 @@ import mihon.core.metro.GraphProvider
 import mihon.core.migration.Migration
 import mihon.core.migration.Migrator
 import mihon.telemetry.TelemetryConfig
+import okio.Path.Companion.toOkioPath
 import org.conscrypt.Conscrypt
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.Preference
@@ -148,7 +155,9 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         }
 
         setupNotificationChannels()
-        eu.kanade.tachiyomi.data.backup.telegram.TelegramBackupWorker.setupTask(this)
+        scope.launch(Dispatchers.IO) {
+            eu.kanade.tachiyomi.data.backup.telegram.TelegramBackupWorker.setupTask(this@App)
+        }
 
         val zoraLockManager = graph.zoraLockManager
         val coverCache = graph.coverCache
@@ -265,14 +274,25 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                 add(CoverRequestInterceptor())
             }
 
+            val isLowRam = DeviceUtil.isLowRamDevice(this@App)
+            val dm = resources.displayMetrics
+
             memoryCache(
                 MemoryCache.Builder()
-                    .maxSizePercent(context)
+                    .maxSizePercent(context, ImageCachePolicy.memoryCachePercent(isLowRam))
+                    .build(),
+            )
+            diskCache(
+                DiskCache.Builder()
+                    .directory(cacheDir.resolve("image_cache").toOkioPath())
+                    .maxSizeBytes(ImageCachePolicy.DISK_CACHE_MAX_BYTES)
                     .build(),
             )
 
+            precision(Precision.INEXACT)
+            maxBitmapSize(ImageCachePolicy.maxBitmapSizeForDisplay(dm.widthPixels, dm.heightPixels))
             crossfade((300 * this@App.animatorDurationScale).toInt())
-            allowRgb565(DeviceUtil.isLowRamDevice(this@App))
+            allowRgb565(isLowRam)
             if (networkPreferences.verboseLogging.get()) logger(DebugLogger())
 
             // Coil spawns a new thread for every image load by default
@@ -288,6 +308,23 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     override fun onStop(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStopped(this)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (ImageCachePolicy.shouldClearMemoryCacheOnTrim(level)) {
+            imageLoader.memoryCache?.clear()
+        } else if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE) {
+            imageLoader.memoryCache?.let { cache ->
+                cache.trimToSize(cache.maxSize / 2)
+            }
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        imageLoader.memoryCache?.clear()
     }
 
     override fun getPackageName(): String {

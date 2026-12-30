@@ -46,6 +46,11 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    androidResources {
+        // Keep only Indonesian ("in"/"id") and English ("en") resources to shrink resources.arsc.
+        localeFilters += listOf("in", "id", "en")
+    }
+
     if (System.getenv("MIHON_GITHUB_RELEASE").toBoolean()) {
         signingConfigs {
             create("release") {
@@ -329,7 +334,7 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 
     // For detecting memory leaks; see https://square.github.io/leakcanary/
-    // debugImplementation(libs.leakCanary.android)
+    debugImplementation(libs.leakCanary.core)
     implementation(libs.leakCanary.plumber)
 
     testImplementation(libs.kotlinx.coroutines.test)

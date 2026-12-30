@@ -11,7 +11,6 @@ import eu.kanade.tachiyomi.ui.reader.viewer.processPagedImage
 import eu.kanade.tachiyomi.widget.ViewPagerAdapter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
@@ -47,8 +46,6 @@ class PagerPageHolder(
      */
     private var errorLayout: ReaderPageErrorView? = null
 
-    private val scope = MainScope()
-
     /**
      * Job for loading the page and processing changes to the page's status.
      */
@@ -56,7 +53,7 @@ class PagerPageHolder(
 
     init {
         pageColorFilter = viewer.pageColorFilter
-        loadJob = scope.launch { loadPageAndProcessStatus() }
+        loadJob = viewer.scope.launch { loadPageAndProcessStatus() }
     }
 
     /**
