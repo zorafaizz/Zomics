@@ -1125,4 +1125,52 @@ Memperbarui aplikasi mungkin membantu, atau tunggu versi ekstensi yang lebih bar
     <string name="telegram_status_failed">Gagal: %1$s</string>
     <string name="telegram_status_missing_config">Bot Token atau Chat ID belum diisi</string>
     <string name="telegram_caption_note">Cadangan ZoMics (.tachibk). Chapter unduhan tidak disertakan.</string>
+
+    <!-- Download Optimization, Storage Saver & Diagnostics -->
+    <string name="download_rate_limit_cooldown_warning">%1$s terkena batas laju (HTTP 429). Kecepatan diturunkan dan jeda %2$d dtk.</string>
+    <string name="download_rate_limit_backup_plan">%1$s terus mengembalikan HTTP 429. Sumber dijeda %2$d dtk untuk mencegah blokir; progres parsial tetap tersimpan untuk dilanjutkan.</string>
+    <string name="pref_smart_rate_limit">Pencegahan Cerdas HTTP 429 &amp; Paralel Adaptif</string>
+    <string name="pref_smart_rate_limit_summary">Atur paralel adaptif per sumber, beri jeda antar permintaan, dan aktifkan rencana cadangan jika terkena limit</string>
+    <string name="pref_open_diagnostics">Diagnostik &amp; Profil Unduhan</string>
+    <string name="pref_open_diagnostics_summary">Profil aktif: %1$s — cek RAM, CPU, penyimpanan, tes kecepatan &amp; rekomendasi</string>
+    <string name="pref_category_download_storage_saver">Hemat Ruang Penyimpanan</string>
+    <string name="pref_compress_downloaded_images">Kompresi gambar saat mengunduh (opsional)</string>
+    <string name="pref_compress_downloaded_images_summary">Kompres ulang halaman non-animasi hanya bila ukuran hasilnya lebih kecil</string>
+    <string name="pref_download_compression_format">Format kompresi</string>
+    <string name="pref_download_compression_quality">Kualitas kompresi</string>
+
+    <string name="diagnostics_title">Diagnostik</string>
+    <string name="diagnostics_ram_title">RAM</string>
+    <string name="diagnostics_cpu_title">CPU</string>
+    <string name="diagnostics_storage_title">Sisa Penyimpanan</string>
+    <string name="diagnostics_network_title">Kecepatan Jaringan</string>
+    <string name="diagnostics_free_of">tersedia dari</string>
+    <string name="diagnostics_not_tested_short">Belum diuji</string>
+    <string name="diagnostics_offline">Offline</string>
+    <string name="diagnostics_ready">Siap</string>
+    <string name="diagnostics_cellular">Seluler</string>
+    <string name="diagnostics_chart_title">Grafik Hasil Tes Jaringan</string>
+    <string name="diagnostics_chart_subtitle">Kecepatan unduh (garis) dan latensi uji (batang)</string>
+    <string name="diagnostics_run_test_btn">Jalankan Tes</string>
+    <string name="diagnostics_testing_btn">Menguji…</string>
+    <string name="diagnostics_chart_empty">Ketuk Jalankan Tes untuk mengukur kecepatan unduh dan latensi jaringan saat ini.</string>
+    <string name="diagnostics_avg_speed">Rata-rata</string>
+    <string name="diagnostics_peak_speed">Puncak</string>
+    <string name="diagnostics_latency">Latensi</string>
+    <string name="diagnostics_recommendation_title">Rekomendasi</string>
+    <string name="diagnostics_reason_low_spec">Sisa penyimpanan atau RAM terbatas; profil Hemat mengaktifkan kompresi gambar dan paralel aman.</string>
+    <string name="diagnostics_reason_slow_network">Koneksi lambat atau latensi tinggi; profil Hemat mencegah timeout dan menghemat kuota.</string>
+    <string name="diagnostics_reason_high_perf">Jaringan kencang, latensi rendah, serta RAM dan penyimpanan lega cocok untuk profil Ngebut.</string>
+    <string name="diagnostics_reason_balanced">Profil Seimbang menjaga kecepatan optimal tanpa menurunkan kualitas gambar asli dan tetap aman dari limit.</string>
+    <string name="diagnostics_profiles_title">Profil Konfigurasi</string>
+    <string name="diagnostics_profile_saver">Hemat</string>
+    <string name="diagnostics_profile_balanced">Seimbang</string>
+    <string name="diagnostics_profile_turbo">Ngebut</string>
+    <string name="diagnostics_badge_recommended">Disarankan</string>
+    <string name="diagnostics_badge_active">Aktif</string>
+    <string name="diagnostics_compression_on">kompresi %1$d%%</string>
+    <string name="diagnostics_compression_off">kualitas asli</string>
+    <string name="diagnostics_profile_specs">%1$d sumber × %2$d halaman • CBZ • %3$s • anti-429</string>
+    <string name="diagnostics_apply_btn">Terapkan</string>
+    <string name="diagnostics_applied_toast">Profil %1$s diterapkan</string>
 </resources>

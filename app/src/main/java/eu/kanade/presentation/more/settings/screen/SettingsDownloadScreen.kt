@@ -15,7 +15,11 @@ import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.widget.TriStateListDialog
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
+import mihon.core.navigation.DiagnosticsRoute
+import mihon.core.navigation.LocalNavigator
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.download.model.DownloadCompressionFormat
+import tachiyomi.domain.download.model.DownloadProfile
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
@@ -32,18 +36,28 @@ data object SettingsDownloadScreen : SearchableSettings {
     @Composable
     override fun getPreferences(): List<Preference> {
         val context = LocalContext.current
+        val navigator = LocalNavigator.current
         val getCategories = remember { context.appGraph.getCategories }
         val allCategories by getCategories.subscribe().collectAsState(initial = emptyList())
 
         val downloadPreferences = remember { context.appGraph.downloadPreferences }
+        val activeProfileName by downloadPreferences.activeDownloadProfile.collectAsState()
+        val activeProfile = remember(activeProfileName) { DownloadProfile.fromPreference(activeProfileName) }
+        val profileTitle = when (activeProfile) {
+            DownloadProfile.SAVER -> stringResource(MR.strings.diagnostics_profile_saver)
+            DownloadProfile.BALANCED -> stringResource(MR.strings.diagnostics_profile_balanced)
+            DownloadProfile.TURBO -> stringResource(MR.strings.diagnostics_profile_turbo)
+        }
+
         return listOf(
             Preference.PreferenceItem.SwitchPreference(
                 preference = downloadPreferences.downloadOnlyOverWifi,
                 title = stringResource(MR.strings.connected_to_wifi),
             ),
             Preference.PreferenceItem.SwitchPreference(
-                preference = downloadPreferences.saveChaptersAsCBZ,
-                title = stringResource(MR.strings.save_chapter_as_cbz),
+                preference = downloadPreferences.smartRateLimitPrevention,
+                title = stringResource(MR.strings.pref_smart_rate_limit),
+                subtitle = stringResource(MR.strings.pref_smart_rate_limit_summary),
             ),
             Preference.PreferenceItem.SliderPreference(
                 preference = downloadPreferences.parallelSourceLimit,
@@ -56,6 +70,12 @@ data object SettingsDownloadScreen : SearchableSettings {
                 title = stringResource(MR.strings.pref_download_concurrent_pages),
                 subtitle = stringResource(MR.strings.pref_download_concurrent_pages_summary),
             ),
+            Preference.PreferenceItem.TextPreference(
+                title = stringResource(MR.strings.pref_open_diagnostics),
+                subtitle = stringResource(MR.strings.pref_open_diagnostics_summary, profileTitle),
+                onClick = { navigator.push(DiagnosticsRoute) },
+            ),
+            getStorageSaverGroup(downloadPreferences = downloadPreferences),
             getDeleteChaptersGroup(
                 downloadPreferences = downloadPreferences,
                 categories = allCategories,
@@ -65,6 +85,43 @@ data object SettingsDownloadScreen : SearchableSettings {
                 allCategories = allCategories,
             ),
             getDownloadAheadGroup(downloadPreferences = downloadPreferences),
+        )
+    }
+
+    @Composable
+    private fun getStorageSaverGroup(
+        downloadPreferences: DownloadPreferences,
+    ): Preference.PreferenceGroup {
+        val compressionEnabled by downloadPreferences.compressDownloadedImages.collectAsState()
+
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.pref_category_download_storage_saver),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = downloadPreferences.saveChaptersAsCBZ,
+                    title = stringResource(MR.strings.save_chapter_as_cbz),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = downloadPreferences.compressDownloadedImages,
+                    title = stringResource(MR.strings.pref_compress_downloaded_images),
+                    subtitle = stringResource(MR.strings.pref_compress_downloaded_images_summary),
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = downloadPreferences.downloadCompressionFormat,
+                    entries = mapOf(
+                        DownloadCompressionFormat.WEBP to "WebP",
+                        DownloadCompressionFormat.JPEG to "JPEG",
+                    ),
+                    title = stringResource(MR.strings.pref_download_compression_format),
+                    visible = compressionEnabled,
+                ),
+                Preference.PreferenceItem.SliderPreference(
+                    preference = downloadPreferences.downloadCompressionQuality,
+                    valueRange = 40..95,
+                    title = stringResource(MR.strings.pref_download_compression_quality),
+                    visible = compressionEnabled,
+                ),
+            ),
         )
     }
 

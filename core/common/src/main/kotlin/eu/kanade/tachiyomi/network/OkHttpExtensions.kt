@@ -112,10 +112,25 @@ suspend fun Call.awaitSuccess(): Response {
     val callStack = Exception().stackTrace.run { copyOfRange(1, size) }
     val response = await(callStack)
     if (!response.isSuccessful) {
+        val retryAfterSeconds = parseRetryAfterSeconds(response.header("Retry-After"))
         response.close()
-        throw HttpException(response.code).apply { stackTrace = callStack }
+        throw HttpException(response.code, retryAfterSeconds).apply { stackTrace = callStack }
     }
     return response
+}
+
+internal fun parseRetryAfterSeconds(headerValue: String?, nowMillis: Long = System.currentTimeMillis()): Long? {
+    val raw = headerValue?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    raw.toLongOrNull()?.let { seconds ->
+        return seconds.coerceIn(1L, 300L)
+    }
+    return try {
+        val parsed = java.time.ZonedDateTime.parse(raw, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME)
+        val deltaSeconds = ((parsed.toInstant().toEpochMilli() - nowMillis) + 999L) / 1000L
+        deltaSeconds.coerceIn(1L, 300L)
+    } catch (_: Exception) {
+        null
+    }
 }
 
 fun OkHttpClient.newCachelessCallWithProgress(

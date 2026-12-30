@@ -2,6 +2,7 @@ package mihon.core.navigation
 
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import eu.kanade.presentation.more.diagnostics.DiagnosticsScreen
 import eu.kanade.presentation.more.help.HelpScreen
 import eu.kanade.presentation.more.settings.screen.SettingsAdvancedScreen
 import eu.kanade.presentation.more.settings.screen.SettingsAppearanceScreen
@@ -143,6 +144,9 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
     entry<StatsRoute> {
         StatsScreen()
+    }
+    entry<DiagnosticsRoute> {
+        DiagnosticsScreen()
     }
     entry<HelpRoute> { route ->
         HelpScreen(initialSection = route.initialSection)

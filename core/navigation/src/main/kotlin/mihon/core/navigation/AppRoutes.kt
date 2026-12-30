@@ -104,6 +104,9 @@ data object OnboardingRoute : NavKey
 data object StatsRoute : NavKey
 
 @Serializable
+data object DiagnosticsRoute : NavKey
+
+@Serializable
 enum class HelpSection {
     USAGE,
     FAQ,

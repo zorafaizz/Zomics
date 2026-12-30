@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.download
 
 import android.content.Context
+import android.os.SystemClock
 import com.hippo.unifile.UniFile
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -67,9 +68,9 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.i18n.MR
+import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * This class is the one in charge of downloading chapters.
@@ -92,6 +93,8 @@ class Downloader(
     private val store: DownloadStore,
     private val notifier: DownloadNotifier,
     private val timeZoneContext: TimeZoneContext,
+    private val adaptivePolicy: AdaptiveDownloadPolicy,
+    private val imageOptimizer: DownloadImageOptimizer,
 ) {
     /**
      * Queue where active downloads are kept.
@@ -286,7 +289,18 @@ class Downloader(
         downloadJobs: MutableMap<Download, Job>,
         owner: Job,
     ) = launch(Dispatchers.IO) {
-        val slots = Semaphore(downloadPreferences.parallelPageLimit.get())
+        val configuredPageLimit = downloadPreferences.parallelPageLimit.get().coerceAtLeast(1)
+        val smartPrevention = downloadPreferences.smartRateLimitPrevention.get()
+        val queuedForSource = queueState.value.count {
+            it.source == source && it.status.value <= Download.State.DOWNLOADING.value
+        }
+        adaptivePolicy.prepareSource(
+            sourceId = source.id,
+            configuredLimit = configuredPageLimit,
+            queuedChaptersForSource = queuedForSource,
+            smartPreventionEnabled = smartPrevention,
+        )
+        val slots = Semaphore(configuredPageLimit)
         while (true) {
             // A canceled job can mark a chapter as downloading after it's been reset, so that counts as waiting too
             val download = queueState
@@ -438,10 +452,21 @@ class Downloader(
         )
 
         // Being stopped after the download is moved into place but before it's indexed leaves a finished download
-        // on disk that is still queued, and downloading it again would save a second copy next to it
-        if (mangaDir.findFile("$chapterDirname.cbz") != null || mangaDir.findFile(chapterDirname) != null) {
+        // on disk that is still queued, and downloading it again would save a second copy next to it.
+        // Also check legacy directory variants so changing naming settings never duplicates existing downloads.
+        val existingChapterDir = provider.findChapterDir(
+            download.chapter.name,
+            download.chapter.scanlator,
+            download.chapter.url,
+            download.manga.title,
+            download.source,
+        )
+        if (existingChapterDir != null ||
+            mangaDir.findFile("$chapterDirname.cbz") != null ||
+            mangaDir.findFile(chapterDirname) != null
+        ) {
             mangaDir.findFile(chapterDirname + TMP_DIR_SUFFIX)?.delete()
-            cache.addChapter(chapterDirname, mangaDir, download.manga)
+            cache.addChapter(existingChapterDir?.name ?: chapterDirname, mangaDir, download.manga)
             download.status = Download.State.DOWNLOADED
             return
         }
@@ -451,8 +476,8 @@ class Downloader(
         try {
             // If the page list already exists, start from the file
             val pageList = download.pages ?: run {
-                // Otherwise, pull page list from network and add them to download object
-                val pages = download.source.getPageList(download.chapter.toSChapter())
+                // Otherwise, pull page list from network with retry & rate-limit protection
+                val pages = fetchPageListWithBackoff(download)
 
                 if (pages.isEmpty()) {
                     throw Exception(context.stringResource(MR.strings.page_list_empty_error))
@@ -477,8 +502,9 @@ class Downloader(
                         if (page.imageUrl.isNullOrEmpty()) {
                             page.status = Page.State.LoadPage
                             try {
-                                page.imageUrl = download.source.getImageUrl(page)
+                                page.imageUrl = fetchImageUrlWithBackoff(download, page)
                             } catch (e: Throwable) {
+                                if (e is CancellationException) throw e
                                 page.status = Page.State.Error(e)
                             }
                         }
@@ -508,6 +534,7 @@ class Downloader(
             if (downloadPreferences.saveChaptersAsCBZ.get()) {
                 archiveChapter(mangaDir, chapterDirname, tmpDir)
             } else {
+                mangaDir.findFile(chapterDirname)?.delete()
                 tmpDir.renameTo(chapterDirname)
             }
             cache.addChapter(chapterDirname, mangaDir, download.manga)
@@ -549,8 +576,13 @@ class Downloader(
         try {
             // If the image is already downloaded, do nothing. Otherwise download from network
             if (imageFile == null) {
-                val _ = copyImageFromCache(page.imageUrl!!, tmpDir, filename)
+                val downloaded = copyImageFromCache(page.imageUrl!!, tmpDir, filename)
                     ?: downloadImage(page, download.source, tmpDir, filename)
+                imageOptimizer.optimizeIfEnabled(tmpDir, downloaded, filename)
+            } else {
+                // Clean up any leftover temp files matching this page prefix to avoid duplicates
+                tmpDir.findFile("$filename.tmp")?.delete()
+                tmpDir.findFile("$filename.opt.tmp")?.delete()
             }
 
             // When the page is ready, set progress (just in case) and status
@@ -567,13 +599,50 @@ class Downloader(
         }
     }
 
+    private suspend fun fetchPageListWithBackoff(download: Download): List<Page> {
+        return executeWithAdaptiveBackoff(download.source) {
+            download.source.getPageList(download.chapter.toSChapter())
+        }
+    }
+
+    private suspend fun fetchImageUrlWithBackoff(download: Download, page: Page): String {
+        return executeWithAdaptiveBackoff(download.source) {
+            download.source.getImageUrl(page)
+        }
+    }
+
+    private suspend fun <T> executeWithAdaptiveBackoff(
+        source: HttpSource,
+        block: suspend () -> T,
+    ): T {
+        var attempt = 0
+        while (true) {
+            val configuredLimit = downloadPreferences.parallelPageLimit.get().coerceAtLeast(1)
+            val smartPrevention = downloadPreferences.smartRateLimitPrevention.get()
+            val startedAt = SystemClock.elapsedRealtime()
+            try {
+                val result = adaptivePolicy.withSlot(source.id, configuredLimit, smartPrevention) {
+                    block()
+                }
+                adaptivePolicy.recordSuccess(
+                    sourceId = source.id,
+                    configuredLimit = configuredLimit,
+                    responseDurationMs = SystemClock.elapsedRealtime() - startedAt,
+                )
+                return result
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                val delayMs = handleAdaptiveFailure(source, e, attempt, configuredLimit, smartPrevention)
+                    ?: throw e
+                attempt++
+                delay(delayMs)
+            }
+        }
+    }
+
     /**
-     * Downloads the image from network to a file in tmpDir.
-     *
-     * @param page the page to download.
-     * @param source the source of the page.
-     * @param tmpDir the temporary directory of the download.
-     * @param filename the filename of the image.
+     * Downloads the image from network to a file in tmpDir, supporting HTTP Range resume
+     * and adaptive retry/backoff including HTTP 429 rate-limit protection.
      */
     private suspend fun downloadImage(page: Page, source: HttpSource, tmpDir: UniFile, filename: String): UniFile {
         page.status = Page.State.DownloadImage
@@ -581,36 +650,115 @@ class Downloader(
         return flow {
             val file = tmpDir.findFile("$filename.tmp")
                 ?: tmpDir.createFile("$filename.tmp")!!
+            var outputFile: UniFile = file
+
+            val configuredLimit = downloadPreferences.parallelPageLimit.get().coerceAtLeast(1)
+            val smartPrevention = downloadPreferences.smartRateLimitPrevention.get()
+            val startedAt = SystemClock.elapsedRealtime()
 
             try {
-                source.getImage(page, file.length()).use {
-                    it.body.source().saveTo(
-                        // If the server supports partial downloads (HTTP 206),
-                        // append to the existing file.
-                        // Otherwise, start from scratch and overwrite the file.
-                        stream = file.openOutputStream(it.code == 206),
-                    )
-                    val extension = getImageExtension(it, file)
-                    file.renameTo("$filename.$extension")
+                adaptivePolicy.withSlot(source.id, configuredLimit, smartPrevention) {
+                    source.getImage(page, file.length()).use { response ->
+                        response.body.source().saveTo(
+                            // If the server supports partial downloads (HTTP 206),
+                            // append to the existing file.
+                            // Otherwise, start from scratch and overwrite the file.
+                            stream = file.openOutputStream(response.code == 206),
+                        )
+                        val extension = getImageExtension(response, file)
+                        val targetName = "$filename.$extension"
+                        tmpDir.findFile(targetName)?.delete()
+                        file.renameTo(targetName)
+                        outputFile = tmpDir.findFile(targetName) ?: file
+                    }
                 }
+                adaptivePolicy.recordSuccess(
+                    sourceId = source.id,
+                    configuredLimit = configuredLimit,
+                    responseDurationMs = SystemClock.elapsedRealtime() - startedAt,
+                )
             } catch (e: HttpException) {
                 if (e.code == 416) {
                     file.delete()
                 }
                 throw e
             }
-            emit(file)
+            emit(outputFile)
         }
-            // Retry 3 times, waiting 2, 4 and 8 seconds between attempts.
-            .retryWhen { _, attempt ->
-                if (attempt < 3) {
-                    delay((2L shl attempt.toInt()).seconds)
-                    true
-                } else {
-                    false
-                }
+            .retryWhen { cause, attempt ->
+                if (cause is CancellationException) return@retryWhen false
+                val configuredLimit = downloadPreferences.parallelPageLimit.get().coerceAtLeast(1)
+                val smartPrevention = downloadPreferences.smartRateLimitPrevention.get()
+                val delayMs = handleAdaptiveFailure(source, cause, attempt.toInt(), configuredLimit, smartPrevention)
+                    ?: return@retryWhen false
+                delay(delayMs)
+                true
             }
             .first()
+    }
+
+    private suspend fun handleAdaptiveFailure(
+        source: HttpSource,
+        cause: Throwable,
+        attempt: Int,
+        configuredLimit: Int,
+        smartPrevention: Boolean,
+    ): Long? {
+        if (attempt >= MAX_RETRY_ATTEMPTS) return null
+
+        if (cause is HttpException) {
+            if (cause.code == 429) {
+                return when (
+                    val decision = adaptivePolicy.recordRateLimit(
+                        sourceId = source.id,
+                        retryAfterSeconds = cause.retryAfterSeconds,
+                        smartPreventionEnabled = smartPrevention,
+                    )
+                ) {
+                    is AdaptiveDownloadPolicy.RateLimitDecision.WaitAndRetry -> {
+                        val waitSeconds = ((decision.waitMs + 999L) / 1000L).coerceAtLeast(1L)
+                        if (decision.proactiveWarning) {
+                            notifier.onWarning(
+                                context.stringResource(
+                                    MR.strings.download_rate_limit_cooldown_warning,
+                                    source.name,
+                                    waitSeconds,
+                                ),
+                                WARNING_NOTIF_TIMEOUT_MS,
+                            )
+                        }
+                        decision.waitMs
+                    }
+                    is AdaptiveDownloadPolicy.RateLimitDecision.TriggerBackupPlan -> {
+                        val cooldownSeconds = ((decision.cooldownMs + 999L) / 1000L).coerceAtLeast(1L)
+                        notifier.onWarning(
+                            context.stringResource(
+                                MR.strings.download_rate_limit_backup_plan,
+                                source.name,
+                                cooldownSeconds,
+                            ),
+                            WARNING_NOTIF_TIMEOUT_MS,
+                        )
+                        // Backup plan: stop retrying this request cleanly; partial .tmp files stay preserved for resume
+                        null
+                    }
+                }
+            }
+            if (cause.code in PERMANENT_CLIENT_ERROR_CODES) {
+                return null
+            }
+            if (cause.code == 416) {
+                return 500L
+            }
+        } else if (cause !is IOException && attempt >= 1) {
+            return null
+        }
+
+        return adaptivePolicy.recordTransientFailure(
+            sourceId = source.id,
+            configuredLimit = configuredLimit,
+            attempt = attempt,
+        )
     }
 
     /**
@@ -700,6 +848,7 @@ class Downloader(
         dirname: String,
         tmpDir: UniFile,
     ) {
+        mangaDir.findFile("$dirname.cbz$TMP_DIR_SUFFIX")?.delete()
         val zip = mangaDir.createFile("$dirname.cbz$TMP_DIR_SUFFIX")
             ?: throw Exception(context.stringResource(MR.strings.download_cbz_create_error))
         ZipWriter(context, zip).use { writer ->
@@ -707,6 +856,7 @@ class Downloader(
                 writer.write(file)
             }
         }
+        mangaDir.findFile("$dirname.cbz")?.delete()
         zip.renameTo("$dirname.cbz")
         tmpDir.delete()
     }
@@ -859,6 +1009,8 @@ class Downloader(
         const val WARNING_NOTIF_TIMEOUT_MS = 30_000L
         const val CHAPTERS_PER_SOURCE_QUEUE_WARNING_THRESHOLD = 15
         private const val DOWNLOADS_QUEUED_WARNING_THRESHOLD = 30
+        private const val MAX_RETRY_ATTEMPTS = 3
+        private val PERMANENT_CLIENT_ERROR_CODES = setOf(401, 404, 410)
     }
 }
 

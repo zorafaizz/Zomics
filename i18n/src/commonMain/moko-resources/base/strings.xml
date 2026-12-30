@@ -1277,4 +1277,52 @@
     <string name="telegram_status_failed">Failed: %1$s</string>
     <string name="telegram_status_missing_config">Bot Token or Chat ID is not configured</string>
     <string name="telegram_caption_note">ZoMics backup (.tachibk). Downloaded chapters excluded.</string>
+
+    <!-- Download Optimization, Storage Saver & Diagnostics -->
+    <string name="download_rate_limit_cooldown_warning">%1$s hit rate limit (HTTP 429). Slowing concurrency and cooling down %2$d s.</string>
+    <string name="download_rate_limit_backup_plan">%1$s repeatedly returned HTTP 429. Source paused for %2$d s to avoid a ban; partial progress is kept for resume.</string>
+    <string name="pref_smart_rate_limit">Smart HTTP 429 Prevention &amp; Adaptive Concurrency</string>
+    <string name="pref_smart_rate_limit_summary">Automatically throttle per source, add pacing, and pause before triggering bans</string>
+    <string name="pref_open_diagnostics">Diagnostics &amp; Download Profiles</string>
+    <string name="pref_open_diagnostics_summary">Active profile: %1$s — check RAM, CPU, storage, network speed &amp; recommendations</string>
+    <string name="pref_category_download_storage_saver">Storage Saver</string>
+    <string name="pref_compress_downloaded_images">Compress downloaded images (optional)</string>
+    <string name="pref_compress_downloaded_images_summary">Re-encode non-animated pages only if the result is smaller</string>
+    <string name="pref_download_compression_format">Compression format</string>
+    <string name="pref_download_compression_quality">Compression quality</string>
+
+    <string name="diagnostics_title">Diagnostics</string>
+    <string name="diagnostics_ram_title">RAM</string>
+    <string name="diagnostics_cpu_title">CPU</string>
+    <string name="diagnostics_storage_title">Free Storage</string>
+    <string name="diagnostics_network_title">Network Speed</string>
+    <string name="diagnostics_free_of">free of</string>
+    <string name="diagnostics_not_tested_short">Untested</string>
+    <string name="diagnostics_offline">Offline</string>
+    <string name="diagnostics_ready">Ready</string>
+    <string name="diagnostics_cellular">Cellular</string>
+    <string name="diagnostics_chart_title">Network Test Graph</string>
+    <string name="diagnostics_chart_subtitle">Throughput (line) and latency probes (bars)</string>
+    <string name="diagnostics_run_test_btn">Run Test</string>
+    <string name="diagnostics_testing_btn">Testing…</string>
+    <string name="diagnostics_chart_empty">Tap Run Test to benchmark latency and throughput for this device.</string>
+    <string name="diagnostics_avg_speed">Average</string>
+    <string name="diagnostics_peak_speed">Peak</string>
+    <string name="diagnostics_latency">Latency</string>
+    <string name="diagnostics_recommendation_title">Recommended</string>
+    <string name="diagnostics_reason_low_spec">Free storage or RAM is limited; Saver enables compression and conservative concurrency.</string>
+    <string name="diagnostics_reason_slow_network">Connection is slow or high-latency; Saver prevents timeouts and saves mobile bandwidth.</string>
+    <string name="diagnostics_reason_high_perf">High bandwidth, low latency, and ample hardware headroom detected for Turbo downloads.</string>
+    <string name="diagnostics_reason_balanced">Balanced profile gives fast downloads while keeping original image quality and safe rate limits.</string>
+    <string name="diagnostics_profiles_title">Configuration Profiles</string>
+    <string name="diagnostics_profile_saver">Saver</string>
+    <string name="diagnostics_profile_balanced">Balanced</string>
+    <string name="diagnostics_profile_turbo">Turbo</string>
+    <string name="diagnostics_badge_recommended">Recommended</string>
+    <string name="diagnostics_badge_active">Active</string>
+    <string name="diagnostics_compression_on">compression %1$d%%</string>
+    <string name="diagnostics_compression_off">original quality</string>
+    <string name="diagnostics_profile_specs">%1$d sources × %2$d pages • CBZ • %3$s • anti-429</string>
+    <string name="diagnostics_apply_btn">Apply</string>
+    <string name="diagnostics_applied_toast">Applied %1$s download profile</string>
 </resources>
