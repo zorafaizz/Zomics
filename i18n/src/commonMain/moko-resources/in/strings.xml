@@ -988,7 +988,7 @@ Memperbarui aplikasi mungkin membantu, atau tunggu versi ekstensi yang lebih bar
     <string name="download_cbz_create_error">Gagal membuat file CBZ</string>
     <string name="no_app_found">Tidak ada aplikasi yang dapat membuka ini</string>
     <string name="pref_flaresolverr_url">URL endpoint FlareSolverr</string>
-    <string name="pref_flaresolverr_url_summary">Contoh: https://bypass.itsfaiz.my.id/v1</string>
+    <string name="pref_flaresolverr_url_summary">Contoh: https://bypass.itsfaiz.my.id/v1 (publik, tanpa token)</string>
     <string name="crash_log_dump_failed">Gagal mengambil log kerusakan</string>
     <string name="zora_lock_manga_locked_toast">Komik dikunci ke ZoMics-Lock</string>
     <string name="zora_lock_manga_unlocked_toast">Komik dibuka dari ZoMics-Lock</string>
@@ -1178,8 +1178,8 @@ Memperbarui aplikasi mungkin membantu, atau tunggu versi ekstensi yang lebih bar
     <string name="pref_flaresolverr_enable">Aktifkan cadangan FlareSolverr</string>
     <string name="pref_flaresolverr_enable_summary">WebView bawaan tetap menjadi utama. FlareSolverr hanya dipakai bila WebView gagal.</string>
     <string name="pref_flaresolverr_url_invalid">URL FlareSolverr tidak valid. Gunakan awalan http:// atau https://</string>
-    <string name="pref_flaresolverr_api_key">API Key / Bearer Token Gateway</string>
-    <string name="pref_flaresolverr_api_key_info">Disimpan hanya di perangkat ini (tidak masuk file backup maupun log).</string>
+    <string name="pref_flaresolverr_api_key">API Key / Bearer Token (opsional)</string>
+    <string name="pref_flaresolverr_api_key_info">Opsional—biarkan kosong untuk bypass.itsfaiz.my.id. Disimpan lokal saja (tidak masuk backup maupun log).</string>
     <string name="pref_flaresolverr_api_key_hint">Bearer token atau X-API-Key</string>
     <string name="pref_flaresolverr_cf_client_id">CF-Access Client ID (opsional)</string>
     <string name="pref_flaresolverr_cf_client_id_info">Client ID Service Token jika endpoint dilindungi Cloudflare Access.</string>
