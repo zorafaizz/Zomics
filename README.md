@@ -22,7 +22,8 @@
 
 - **Bahasa Indonesia Bawaan** — Pada instalasi pertama, seluruh antarmuka, dialog, notifikasi, dan halaman bantuan langsung tampil dalam bahasa Indonesia yang natural (tetap dapat diganti di Pengaturan).
 - **Pembaca Fleksibel & Zona Ketuk Kotatsu** — Mendukung mode baca *Halaman*, *Strip Panjang*, serta perender **WebGPU** beserta pengaturan grid zona ketuk kustom **3×3** ala Kotatsu.
-- **Zora-Lock (Mode Alter & Umpan)** — Nonaktif secara bawaan untuk keamanan instalasi baru. Saat diaktifkan, pengguna membuat kata kunci rahasia dan kata kunci umpan yang berbeda. Keduanya hanya disimpan secara lokal sebagai hash ber-salt (`PBKDF2WithHmacSHA256`), tidak pernah dicatat ke log maupun masuk file cadangan.
+- **ZoMics-Lock (Mode Alter & Umpan)** — Meminta pengaturan password utama dan password umpan saat pertama kali membuka aplikasi (atau setiap kali dibuka bila dilewati dan belum diisi). Keduanya hanya disimpan secara lokal sebagai hash ber-salt (`PBKDF2WithHmacSHA256`), tidak pernah dicatat ke log maupun masuk file cadangan.
+- **Auto Backup Telegram** — Mendukung pencadangan otomatis `.tachibk` langsung ke Telegram lewat **Lainnya → Pengaturan → Data dan penyimpanan → Auto Backup Telegram** dengan enkripsi Android Keystore dan AES-GCM opsional untuk token.
 - **Halaman Bantuan Offline & Tentang Ringkas** — Panduan penggunaan, FAQ, backup/restore, manajemen unduhan, dan *troubleshooting* tersedia penuh tanpa koneksi internet.
 - **Privasi Bersih Tanpa Telemetri** — Pelaporan telemetri dan analitik ke pihak ketiga dimatikan permanen, serta bebas dari tautan donasi maupun pelacak bawaan yang tidak diperlukan.
 - **Repositori Ekstensi Mandiri** — Tidak menyertakan repositori ekstensi bawaan; pengguna menambahkan repositori ekstensi pilihan sendiri secara sadar melalui menu **Jelajah → Ekstensi**.
@@ -32,9 +33,9 @@
 
 ## Tangkapan Layar
 
-| Bantuan Offline | Tentang Aplikasi | Zora-Lock Bawaan | Setup Kode Zora-Lock |
+| Bantuan Offline | Tentang Aplikasi | Setup Awal ZoMics-Lock | ZoMics-Lock Aktif |
 | :---: | :---: | :---: | :---: |
-| <img src="./docs/screenshots/bantuan.png" alt="Halaman Bantuan" width="210"/> | <img src="./docs/screenshots/tentang.png" alt="Halaman Tentang" width="210"/> | <img src="./docs/screenshots/zoralock-off.png" alt="Zora-Lock Nonaktif Bawaan" width="210"/> | <img src="./docs/screenshots/zoralock-dialog.png" alt="Dialog Pengaturan Kode Zora-Lock" width="210"/> |
+| <img src="./docs/screenshots/bantuan.png" alt="Halaman Bantuan" width="210"/> | <img src="./docs/screenshots/tentang.png" alt="Halaman Tentang" width="210"/> | <img src="./docs/screenshots/zomicslock-dialog.png" alt="Dialog Pengaturan Password ZoMics-Lock" width="210"/> | <img src="./docs/screenshots/zomicslock-unlocked.png" alt="ZoMics-Lock Mode Alter Aktif" width="210"/> |
 
 ---
 
@@ -84,7 +85,7 @@
 flowchart TD
     UI["Antarmuka Jetpack Compose (Material 3 · Bahasa Indonesia)"] --> Nav["Navigasi & Layar Fitur (Pustaka, Pembaca, Bantuan, Pengaturan)"]
     Nav --> Reader["Pembaca Komik (Pager · Strip Panjang · WebGPU · Tap Zone 3x3)"]
-    Nav --> Security["Zora-Lock Manager (Mode Utama / Alter / Umpan)"]
+    Nav --> Security["ZoMics-Lock Manager (Mode Utama / Alter / Umpan)"]
     Security --> Hasher["PBKDF2WithHmacSHA256 + 16-Byte Random Salt"]
     Hasher --> LocalState["appStateKey Preferences (Tidak Masuk Backup/Log)"]
     Nav --> Domain["Domain & Repository Layer"]
@@ -93,12 +94,12 @@ flowchart TD
 ```
 
 <details>
-<summary>Detail mekanisme keamanan Zora-Lock & kompatibilitas backup</summary>
+<summary>Detail mekanisme keamanan ZoMics-Lock & kompatibilitas backup</summary>
 
-1. **Nonaktif secara bawaan:** Instalasi baru memulai aplikasi tanpa penguncian aktif dan tanpa kata kunci bawaan.
-2. **Validasi wajib:** Saat mengaktifkan Zora-Lock, pengguna harus mengisi kata kunci utama dan kata kunci umpan yang tidak kosong dan berbeda.
+1. **Prompt awal & tanpa kode bawaan:** Instalasi baru tidak membawa kata kunci bawaan dan meminta pengguna mengatur password utama serta password umpan di awal pembukaan aplikasi.
+2. **Validasi wajib:** Kata kunci utama dan umpan wajib terisi dan berbeda satu sama lain.
 3. **Penyimpanan hash ber-salt:** Hanya hash `v1:<salt_b64>:<hash_b64>` yang disimpan di `Preference.appStateKey(...)`, sehingga `PreferenceBackupCreator` mengecualikan kunci tersebut bahkan ketika opsi preferensi privat dicentang.
-4. **Pemulihan aman lintas perangkat:** Ketika file `.tachibk` dipulihkan ke HP baru yang belum memiliki hash Zora-Lock lokal, aplikasi tidak akan mengunci pengguna di luar pustakanya (`isActive()` memerlukan hash aktif terkonfigurasi).
+4. **Pemulihan aman lintas perangkat:** Ketika file `.tachibk` dipulihkan ke HP baru yang belum memiliki hash ZoMics-Lock lokal, aplikasi tidak akan mengunci pengguna di luar pustakanya (`isActive()` memerlukan hash aktif terkonfigurasi).
 
 </details>
 
@@ -121,9 +122,9 @@ Untuk menjaga kebersihan distribusi kode sumber terbuka dan memberi kontrol penu
 </details>
 
 <details>
-<summary>Bagaimana jika lupa kata kunci Zora-Lock?</summary>
+<summary>Bagaimana cara membuka ZoMics-Lock?</summary>
 
-Karena kata kunci hanya disimpan dalam bentuk hash satu arah ber-salt, kata kunci asli tidak dapat dilihat kembali. Kamu dapat mematikan atau mengatur ulang kode melalui pengaturan **Keamanan dan privasi → Zora-Lock** (gunakan fitur kunci biometrik aplikasi bila diperlukan untuk melindungi akses ke pengaturan).
+Ketik password utama yang sudah kamu atur ke dalam kolom pencarian pada halaman **Pustaka** untuk beralih ke mode alter, dan ketuk tombol **Kunci** pada bilah atas untuk menguncinya kembali.
 
 </details>
 

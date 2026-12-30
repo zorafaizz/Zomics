@@ -102,9 +102,9 @@ private fun LibraryRegularToolbar(
                 }
                 if (isAlterUnlocked) {
                     Pill(
-                        text = "🔓 Alter",
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        text = stringResource(MR.strings.zora_lock_alter_pill),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         fontSize = 12.sp,
                         modifier = Modifier.clickable {
                             zoraLockManager.lock()

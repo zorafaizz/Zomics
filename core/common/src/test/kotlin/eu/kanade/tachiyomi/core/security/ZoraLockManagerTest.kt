@@ -113,9 +113,9 @@ class ZoraLockManagerTest {
     fun `enabled state without configured hash on restored device never locks user out`() {
         val store = InMemoryPreferenceStore(
             sequenceOf<InMemoryPreference<*>>(
-                InMemoryPreference(PreferenceKeys.V2_MIGRATED, true, false),
-                InMemoryPreference("zora_lock_enabled", true, false),
-                InMemoryPreference("zora_lock_manga_ids", setOf("99"), emptySet<String>()),
+                InMemoryPreference(PreferenceKeys.V2_MIGRATED_ZOMICS, true, false),
+                InMemoryPreference("zomics_lock_enabled", true, false),
+                InMemoryPreference("zomics_lock_manga_ids", setOf("99"), emptySet<String>()),
             ),
         )
 
@@ -126,7 +126,37 @@ class ZoraLockManagerTest {
         manager.isMangaLocked(99L) shouldBe false
     }
 
+    @Test
+    fun `legacy hashed v2 user migrates from zora_lock keys to zomics_lock keys seamlessly`() {
+        val primaryHash = ZoraLockPasscodeHasher.hash("rahasiaV2")
+        val decoyHash = ZoraLockPasscodeHasher.hash("umpanV2")
+        val store = InMemoryPreferenceStore(
+            sequenceOf<InMemoryPreference<*>>(
+                InMemoryPreference(PreferenceKeys.V2_MIGRATED_LEGACY, true, false),
+                InMemoryPreference("zora_lock_enabled", true, false),
+                InMemoryPreference(PreferenceKeys.LEGACY_PRIMARY_HASH, primaryHash, ""),
+                InMemoryPreference(PreferenceKeys.LEGACY_DECOY_HASH, decoyHash, ""),
+                InMemoryPreference("zora_lock_manga_ids", setOf("42"), emptySet<String>()),
+            ),
+        )
+
+        val prefs = ZoraLockPreferences(store)
+        val manager = ZoraLockManager(prefs)
+
+        prefs.zoraLockEnabled.key() shouldBe "zomics_lock_enabled"
+        prefs.zoraLockPasscodeHash.key() shouldBe PreferenceKeys.ZOMICS_PRIMARY_HASH
+        manager.isActive() shouldBe true
+        manager.hasConfiguredPasscodes() shouldBe true
+        manager.isMangaLocked(42L) shouldBe true
+        manager.tryUnlockWithCode("rahasiaV2") shouldBe true
+        manager.isAlterUnlocked.value shouldBe true
+    }
+
     private object PreferenceKeys {
-        val V2_MIGRATED = tachiyomi.core.common.preference.Preference.appStateKey("zora_lock_v2_migrated")
+        val V2_MIGRATED_LEGACY = tachiyomi.core.common.preference.Preference.appStateKey("zora_lock_v2_migrated")
+        val V2_MIGRATED_ZOMICS = tachiyomi.core.common.preference.Preference.appStateKey("zomics_lock_v2_migrated")
+        val LEGACY_PRIMARY_HASH = tachiyomi.core.common.preference.Preference.appStateKey("zora_lock_passcode_hash")
+        val LEGACY_DECOY_HASH = tachiyomi.core.common.preference.Preference.appStateKey("zora_lock_decoy_passcode_hash")
+        val ZOMICS_PRIMARY_HASH = tachiyomi.core.common.preference.Preference.appStateKey("zomics_lock_passcode_hash")
     }
 }

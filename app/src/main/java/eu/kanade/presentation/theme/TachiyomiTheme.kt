@@ -40,7 +40,7 @@ fun TachiyomiTheme(
     val isAlterUnlocked by zoraLockManager.isAlterUnlocked.collectAsStateWithLifecycle()
 
     val effectiveTheme = if (isAlterUnlocked) {
-        AppTheme.MIDNIGHT_DUSK
+        AppTheme.TIDAL_WAVE
     } else {
         appTheme ?: uiPreferences.appTheme.get()
     }

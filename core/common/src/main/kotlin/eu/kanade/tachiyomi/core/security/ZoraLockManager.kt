@@ -92,7 +92,7 @@ class ZoraLockManager(
 
     /**
      * Checks if the search query matches the secret or decoy passcode hash.
-     * Only active when Zora-Lock is enabled and configured.
+     * Only active when ZoMics-Lock is enabled and configured.
      */
     fun tryUnlockWithCode(query: String?): Boolean {
         if (!isActive() || query.isNullOrBlank()) return false
@@ -175,14 +175,43 @@ class ZoraLockManager(
     }
 
     private fun migrateLegacyStateIfNeeded() {
+        // 1. Carry forward any prior zora_lock_* preferences to zomics_lock_* keys seamlessly.
+        if (preferences.legacyMangaIds.isSet() && preferences.legacyMangaIds.get().isNotEmpty()) {
+            preferences.zoraLockMangaIds.set(preferences.zoraLockMangaIds.get() + preferences.legacyMangaIds.get())
+            preferences.legacyMangaIds.delete()
+        }
+        if (preferences.legacyCategories.isSet() && preferences.legacyCategories.get().isNotEmpty()) {
+            preferences.zoraLockCategories.set(
+                preferences.zoraLockCategories.get() + preferences.legacyCategories.get(),
+            )
+            preferences.legacyCategories.delete()
+        }
+        if (preferences.legacyPasscodeHash.isSet() &&
+            preferences.legacyPasscodeHash.get().isNotBlank() &&
+            preferences.zoraLockPasscodeHash.get().isBlank()
+        ) {
+            preferences.zoraLockPasscodeHash.set(preferences.legacyPasscodeHash.get())
+            preferences.legacyPasscodeHash.delete()
+        }
+        if (preferences.legacyDecoyPasscodeHash.isSet() &&
+            preferences.legacyDecoyPasscodeHash.get().isNotBlank() &&
+            preferences.zoraLockDecoyPasscodeHash.get().isBlank()
+        ) {
+            preferences.zoraLockDecoyPasscodeHash.set(preferences.legacyDecoyPasscodeHash.get())
+            preferences.legacyDecoyPasscodeHash.delete()
+        }
+
         val legacyPrimaryPref = preferences.legacyPasscode
         val legacyDecoyPref = preferences.legacyDecoyPasscode
         val hasLegacyPlaintext = legacyPrimaryPref.isSet() || legacyDecoyPref.isSet()
-        if (preferences.zoraLockV2Migrated.get() && !hasLegacyPlaintext) return
+        val hasLegacyEnabled = preferences.legacyEnabled.isSet()
+        if (preferences.zoraLockV2Migrated.get() && !hasLegacyPlaintext && !hasLegacyEnabled) return
 
         val enabledPref = preferences.zoraLockEnabled
-        val legacyExplicitlyEnabled = enabledPref.isSet() && enabledPref.get()
-        val legacyExplicitlyDisabled = enabledPref.isSet() && !enabledPref.get()
+        val legacyExplicitlyEnabled = (preferences.legacyEnabled.isSet() && preferences.legacyEnabled.get()) ||
+            (enabledPref.isSet() && enabledPref.get())
+        val legacyExplicitlyDisabled = (preferences.legacyEnabled.isSet() && !preferences.legacyEnabled.get()) ||
+            (enabledPref.isSet() && !enabledPref.get())
         val hasLockedContent = preferences.zoraLockMangaIds.get().isNotEmpty() ||
             preferences.zoraLockCategories.get().isNotEmpty()
         val rawLegacyPrimary = legacyPrimaryPref.takeIf { it.isSet() }?.get()?.trim().orEmpty()
@@ -211,8 +240,11 @@ class ZoraLockManager(
             if (shouldActivateLegacyDefaults) {
                 enabledPref.set(true)
             }
+        } else if (legacyExplicitlyEnabled) {
+            enabledPref.set(true)
         }
 
+        if (preferences.legacyEnabled.isSet()) preferences.legacyEnabled.delete()
         if (legacyPrimaryPref.isSet()) legacyPrimaryPref.delete()
         if (legacyDecoyPref.isSet()) legacyDecoyPref.delete()
         preferences.zoraLockV2Migrated.set(true)

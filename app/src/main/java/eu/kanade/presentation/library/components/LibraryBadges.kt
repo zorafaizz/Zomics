@@ -7,6 +7,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Folder
+import mihon.icons.materialsymbols.rounded.Security
 import tachiyomi.presentation.core.components.Badge
 
 @Composable
@@ -50,9 +51,9 @@ internal fun LanguageBadge(
 @Composable
 internal fun LockedBadge() {
     Badge(
-        text = "🔒",
-        color = MaterialTheme.colorScheme.primaryContainer,
-        textColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        imageVector = MaterialSymbols.Rounded.Security,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        iconColor = MaterialTheme.colorScheme.onSecondaryContainer,
     )
 }
 

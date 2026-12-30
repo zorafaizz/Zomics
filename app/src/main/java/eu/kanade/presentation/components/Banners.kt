@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +38,8 @@ import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastMap
 import androidx.compose.ui.util.fastMaxBy
 import dev.icerock.moko.resources.StringResource
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Security
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -156,7 +160,7 @@ private fun ZoraLockAlterModeBanner(
 ) {
     Row(
         modifier = Modifier
-            .background(Color(0xFF1E1B4B))
+            .background(Color(0xFF172554))
             .fillMaxWidth()
             .clickable { onLockClicked() }
             .padding(vertical = 4.dp, horizontal = 14.dp)
@@ -165,21 +169,23 @@ private fun ZoraLockAlterModeBanner(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "⚡",
-                fontSize = 12.sp,
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Security,
+                contentDescription = null,
+                tint = Color(0xFFDBEAFE),
+                modifier = Modifier.size(14.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = stringResource(MR.strings.zora_lock_banner_active),
-                color = Color(0xFFC7D2FE),
+                color = Color(0xFFDBEAFE),
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                 letterSpacing = 0.8.sp,
             )
         }
         Text(
             text = stringResource(MR.strings.zora_lock_banner_lock_action),
-            color = Color(0xFFE0E7FF),
+            color = Color(0xFFEFF6FF),
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
         )
     }

@@ -36,6 +36,8 @@ class ZoraLockBackupExclusionTest {
         backedUpKeys shouldContain prefs.zoraLockEnabled.key()
         backedUpKeys shouldNotContain prefs.zoraLockPasscodeHash.key()
         backedUpKeys shouldNotContain prefs.zoraLockDecoyPasscodeHash.key()
+        backedUpKeys shouldNotContain "zomics_lock_passcode"
+        backedUpKeys shouldNotContain "zomics_lock_decoy_passcode"
         backedUpKeys shouldNotContain "zora_lock_passcode"
         backedUpKeys shouldNotContain "zora_lock_decoy_passcode"
     }

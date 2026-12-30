@@ -30,9 +30,20 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -40,12 +51,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.animation.doOnEnd
 import androidx.core.net.toUri
@@ -74,6 +88,7 @@ import eu.kanade.presentation.components.IndexingBannerBackgroundColor
 import eu.kanade.presentation.more.AppMigratingScreen
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionStoreDeepLinkEvent
 import eu.kanade.presentation.more.settings.screen.openSettings
+import eu.kanade.tachiyomi.core.security.ZoraLockManager
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.extension.ExtensionManager
@@ -83,6 +98,7 @@ import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.system.isBenchmarkBuildType
 import eu.kanade.tachiyomi.util.system.isNavigationBarNeedsScrim
+import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.system.updaterEnabled
 import eu.kanade.tachiyomi.util.view.setComposeContent
 import kotlinx.coroutines.CancellationException
@@ -124,6 +140,10 @@ import mihon.core.navigation.rememberPredictiveBackNavEntryDecorator
 import mihon.core.navigation.rememberTwoPaneSettingsSceneStrategy
 import mihon.data.cache.ChapterCache
 import mihon.domain.database.repository.DatabaseRepository
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Security
+import mihon.icons.materialsymbols.roundedfilled.Visibility
+import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 import mihon.presentation.core.util.isTabletUi
 import soup.compose.material.motion.animation.materialSharedAxisX
 import soup.compose.material.motion.animation.rememberSlideDistance
@@ -229,7 +249,7 @@ class MainActivity : BaseActivity() {
 
             val isSystemInDarkTheme = isSystemInDarkTheme()
             val statusBarBackgroundColor = when {
-                isAlterUnlocked -> androidx.compose.ui.graphics.Color(0xFF1E1B4B)
+                isAlterUnlocked -> androidx.compose.ui.graphics.Color(0xFF172554)
                 indexing -> IndexingBannerBackgroundColor
                 downloadOnly -> DownloadedOnlyBannerBackgroundColor
                 incognito -> IncognitoModeBannerBackgroundColor
@@ -359,6 +379,7 @@ class MainActivity : BaseActivity() {
                 if (!isBenchmarkBuildType) {
                     if (isLaunch) CheckForUpdates()
                     ShowOnboarding()
+                    ShowZoMicsLockPrompt(zoraLockManager)
                     // Upstream Mihon donation campaign disabled for ZoMics.
                 }
             }
@@ -496,6 +517,153 @@ class MainActivity : BaseActivity() {
                 navigator.push(OnboardingRoute)
             }
         }
+    }
+
+    @Composable
+    private fun ShowZoMicsLockPrompt(zoraLockManager: ZoraLockManager) {
+        val context = LocalContext.current
+        val navigator = LocalNavigator.current
+        val shownOnboarding by preferences.shownOnboardingFlow.collectAsState()
+        val passcodeHash by zoraLockManager.preferences.zoraLockPasscodeHash.collectAsState()
+        val decoyHash by zoraLockManager.preferences.zoraLockDecoyPasscodeHash.collectAsState()
+        var dismissedThisLaunch by rememberSaveable { mutableStateOf(false) }
+
+        val needsSetup = passcodeHash.isBlank() || decoyHash.isBlank()
+        val isOnboardingActive = OnboardingRoute in navigator.routes
+
+        if (!shownOnboarding || isOnboardingActive || !needsSetup || dismissedThisLaunch) {
+            return
+        }
+
+        val primaryState = rememberTextFieldState()
+        val decoyState = rememberTextFieldState()
+        var error by remember { mutableStateOf<ZoraLockManager.PasscodeSetupError?>(null) }
+
+        AlertDialog(
+            onDismissRequest = { dismissedThisLaunch = true },
+            icon = {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Security,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            },
+            title = {
+                Text(text = stringResource(MR.strings.zora_lock_setup_title))
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = stringResource(MR.strings.zora_lock_setup_message),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    }
+
+                    ZoMicsLockSecretField(
+                        state = primaryState,
+                        label = stringResource(MR.strings.zora_lock_passcode),
+                        imeAction = ImeAction.Next,
+                        isError = error == ZoraLockManager.PasscodeSetupError.EMPTY_PASSCODE ||
+                            error == ZoraLockManager.PasscodeSetupError.CODES_MUST_DIFFER,
+                    )
+
+                    ZoMicsLockSecretField(
+                        state = decoyState,
+                        label = stringResource(MR.strings.zora_lock_decoy_passcode),
+                        imeAction = ImeAction.Done,
+                        isError = error == ZoraLockManager.PasscodeSetupError.EMPTY_DECOY ||
+                            error == ZoraLockManager.PasscodeSetupError.CODES_MUST_DIFFER,
+                    )
+
+                    error?.let { setupError ->
+                        val errorRes = when (setupError) {
+                            ZoraLockManager.PasscodeSetupError.EMPTY_PASSCODE ->
+                                MR.strings.zora_lock_error_empty_passcode
+                            ZoraLockManager.PasscodeSetupError.EMPTY_DECOY ->
+                                MR.strings.zora_lock_error_empty_decoy
+                            ZoraLockManager.PasscodeSetupError.CODES_MUST_DIFFER ->
+                                MR.strings.zora_lock_error_same_code
+                            ZoraLockManager.PasscodeSetupError.MATCHES_DECOY ->
+                                MR.strings.zora_lock_error_matches_decoy
+                            ZoraLockManager.PasscodeSetupError.MATCHES_PRIMARY ->
+                                MR.strings.zora_lock_error_matches_primary
+                        }
+                        Text(
+                            text = stringResource(errorRes),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val result = zoraLockManager.configurePasscodes(
+                            passcode = primaryState.text.toString(),
+                            decoyPasscode = decoyState.text.toString(),
+                            enable = true,
+                        )
+                        if (result == null) {
+                            context.toast(MR.strings.zora_lock_saved_toast)
+                        } else {
+                            error = result
+                        }
+                    },
+                ) {
+                    Text(text = stringResource(MR.strings.action_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { dismissedThisLaunch = true }) {
+                    Text(text = stringResource(MR.strings.zora_lock_skip_action))
+                }
+            },
+        )
+    }
+
+    @Composable
+    private fun ZoMicsLockSecretField(
+        state: TextFieldState,
+        label: String,
+        imeAction: ImeAction,
+        isError: Boolean,
+    ) {
+        var hidden by remember { mutableStateOf(true) }
+        OutlinedSecureTextField(
+            modifier = Modifier.fillMaxWidth(),
+            state = state,
+            label = { Text(text = label) },
+            trailingIcon = {
+                IconButton(onClick = { hidden = !hidden }) {
+                    Icon(
+                        imageVector = if (hidden) {
+                            MaterialSymbols.RoundedFilled.Visibility
+                        } else {
+                            MaterialSymbols.RoundedFilled.VisibilityOff
+                        },
+                        contentDescription = null,
+                    )
+                }
+            },
+            textObfuscationMode = if (hidden) {
+                TextObfuscationMode.Hidden
+            } else {
+                TextObfuscationMode.Visible
+            },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                imeAction = imeAction,
+            ),
+            isError = isError,
+        )
     }
 
     /**
