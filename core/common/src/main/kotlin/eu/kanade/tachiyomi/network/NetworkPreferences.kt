@@ -40,5 +40,22 @@ class NetworkPreferences(
 
     val proxyPort: Preference<Int> = preferenceStore.getInt("proxy_port", 40000)
 
+    val flaresolverrEnabled: Preference<Boolean> = preferenceStore.getBoolean("flaresolverr_enabled", false)
+
     val flaresolverrUrl: Preference<String> = preferenceStore.getString("flaresolverr_url", "")
+
+    val flaresolverrApiKey: Preference<String> = preferenceStore.getString(
+        Preference.appStateKey("flaresolverr_api_key"),
+        "",
+    )
+
+    val flaresolverrCfClientId: Preference<String> = preferenceStore.getString(
+        Preference.appStateKey("flaresolverr_cf_client_id"),
+        "",
+    )
+
+    val flaresolverrCfClientSecret: Preference<String> = preferenceStore.getString(
+        Preference.appStateKey("flaresolverr_cf_client_secret"),
+        "",
+    )
 }

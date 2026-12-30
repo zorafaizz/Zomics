@@ -14,6 +14,7 @@ import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import eu.kanade.tachiyomi.network.AndroidCookieJar
+import eu.kanade.tachiyomi.network.FlareSolverrClient
 import eu.kanade.tachiyomi.util.system.isOutdated
 import eu.kanade.tachiyomi.util.system.toWebViewHeaders
 import eu.kanade.tachiyomi.util.system.toast
@@ -38,6 +39,7 @@ class CloudflareInterceptor(
     private val cookieManager: AndroidCookieJar,
     scope: CoroutineScope,
     defaultUserAgentProvider: () -> String,
+    private val flareSolverrClient: FlareSolverrClient? = null,
 ) : WebViewInterceptor(context, scope, defaultUserAgentProvider) {
 
     private val executor = ContextCompat.getMainExecutor(context)
@@ -78,17 +80,26 @@ class CloudflareInterceptor(
             if (isCleared(request.url, clearance)) {
                 response.close()
             } else {
-                if (!prepareWebView()) return response
-                solve(request, response, clearance)
+                val webViewReady = prepareWebView()
+                if (!webViewReady && flareSolverrClient?.isFallbackEnabled() != true) {
+                    return response
+                }
+                solve(request, response, clearance, webViewReady)
             }
         }
 
-        return chain.proceed(request)
+        val retryRequest = flareSolverrClient?.getUserAgentForHost(request.url.host)?.let { solvedUa ->
+            request.newBuilder().header("User-Agent", solvedUa).build()
+        } ?: request
+        return chain.proceed(retryRequest)
     }
 
     override fun intercept(chain: Interceptor.Chain, request: Request, response: Response): Response {
-        solve(request, response, clearance(request.url))
-        return chain.proceed(request)
+        solve(request, response, clearance(request.url), webViewReady = true)
+        val retryRequest = flareSolverrClient?.getUserAgentForHost(request.url.host)?.let { solvedUa ->
+            request.newBuilder().header("User-Agent", solvedUa).build()
+        } ?: request
+        return chain.proceed(retryRequest)
     }
 
     private fun clearance(url: HttpUrl): String? {
@@ -100,16 +111,28 @@ class CloudflareInterceptor(
         return !clearance.isNullOrBlank() && clearance != previousClearance
     }
 
-    private fun solve(request: Request, response: Response, clearance: String?) {
+    private fun solve(request: Request, response: Response, clearance: String?, webViewReady: Boolean) {
         try {
             response.close()
             cookieManager.remove(request.url, COOKIE_NAMES, 0)
-            resolveWithWebView(request, clearance)
+            flareSolverrClient?.clearHostUserAgent(request.url.host)
+            resolveWithPrimaryThenFallback(
+                webViewResolver = {
+                    if (!webViewReady) throw CloudflareBypassException()
+                    resolveWithWebView(request, clearance)
+                },
+                isFallbackEnabled = { flareSolverrClient?.isFallbackEnabled() == true },
+                fallbackResolver = {
+                    flareSolverrClient?.solveChallenge(request.url)
+                },
+            )
         }
         // Because OkHttp's enqueue only handles IOExceptions, wrap the exception so that
         // we don't crash the entire app
         catch (e: CloudflareBypassException) {
             throw IOException(context.stringResource(MR.strings.information_cloudflare_bypass_failure), e)
+        } catch (e: IOException) {
+            throw e
         } catch (e: Exception) {
             throw IOException(e)
         }
@@ -272,4 +295,24 @@ private fun HttpUrl.origin(): String {
 private val SERVER_CHECK = arrayOf("cloudflare-nginx", "cloudflare")
 private val COOKIE_NAMES = listOf("cf_clearance")
 
-private class CloudflareBypassException : Exception()
+internal class CloudflareBypassException : Exception()
+
+internal inline fun resolveWithPrimaryThenFallback(
+    webViewResolver: () -> Unit,
+    isFallbackEnabled: () -> Boolean,
+    fallbackResolver: () -> Unit,
+) {
+    try {
+        webViewResolver()
+    } catch (e: CloudflareBypassException) {
+        if (!isFallbackEnabled()) throw e
+        try {
+            fallbackResolver()
+        } catch (fallbackError: Exception) {
+            throw IOException(
+                "WebView & FlareSolverr gagal melewati Cloudflare (${fallbackError.message ?: "unknown"}).",
+                fallbackError,
+            )
+        }
+    }
+}

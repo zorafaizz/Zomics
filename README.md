@@ -25,6 +25,7 @@
 - **ZoMics-Lock (Mode Alter & Umpan)** — Meminta pengaturan password utama dan password umpan saat pertama kali membuka aplikasi (atau setiap kali dibuka bila dilewati dan belum diisi). Keduanya hanya disimpan secara lokal sebagai hash ber-salt (`PBKDF2WithHmacSHA256`), tidak pernah dicatat ke log maupun masuk file cadangan.
 - **Auto Backup Telegram** — Mendukung pencadangan otomatis `.tachibk` langsung ke Telegram lewat **Lainnya → Pengaturan → Data dan penyimpanan → Auto Backup Telegram** dengan enkripsi Android Keystore dan AES-GCM opsional untuk token.
 - **Unduhan Adaptif, Hemat Ruang, & Diagnostik** — Paralel adaptif per sumber, resume unduhan parsial, retry dengan backoff, pencegahan cerdas dan rencana cadangan HTTP 429, opsi hemat ruang (CBZ + kompresi gambar opsional), serta halaman **Diagnostik** dengan tes kecepatan, grafik hasil uji, dan profil **Hemat / Seimbang / Ngebut**.
+- **Cadangan Bypass Cloudflare via FlareSolverr** — Bypass WebView bawaan tetap menjadi jalur utama, sementara FlareSolverr bertindak sebagai cadangan opsional lewat **Pengaturan → Lanjutan → FlareSolverr** (mendukung URL kustom, API Key gateway terproteksi, header Service Token Cloudflare Access, tombol **Tes Koneksi**, serta sinkronisasi User-Agent per host).
 - **Halaman Bantuan Offline & Tentang Ringkas** — Panduan penggunaan, FAQ, backup/restore, manajemen unduhan, dan *troubleshooting* tersedia penuh tanpa koneksi internet.
 - **Privasi Bersih Tanpa Telemetri** — Pelaporan telemetri dan analitik ke pihak ketiga dimatikan permanen, serta bebas dari tautan donasi maupun pelacak bawaan yang tidak diperlukan.
 - **Repositori Ekstensi Mandiri** — Tidak menyertakan repositori ekstensi bawaan; pengguna menambahkan repositori ekstensi pilihan sendiri secara sadar melalui menu **Jelajah → Ekstensi**.
@@ -36,7 +37,11 @@
 
 | Bantuan Offline | Tentang Aplikasi | Setup Awal ZoMics-Lock | ZoMics-Lock Aktif |
 | :---: | :---: | :---: | :---: |
-| <img src="./docs/screenshots/bantuan.png" alt="Halaman Bantuan" width="210"/> | <img src="./docs/screenshots/tentang.png" alt="Halaman Tentang" width="210"/> | <img src="./docs/screenshots/zomicslock-dialog.png" alt="Dialog Pengaturan Password ZoMics-Lock" width="210"/> | <img src="./docs/screenshots/zomicslock-unlocked.png" alt="ZoMics-Lock Mode Alter Aktif" width="210"/> |
+| <img src="./docs/screenshots/bantuan.png" alt="Halaman Bantuan" width="180"/> | <img src="./docs/screenshots/tentang.png" alt="Halaman Tentang" width="180"/> | <img src="./docs/screenshots/zomicslock-dialog.png" alt="Dialog Pengaturan Password ZoMics-Lock" width="180"/> | <img src="./docs/screenshots/zomicslock-unlocked.png" alt="ZoMics-Lock Mode Alter Aktif" width="180"/> |
+
+| Diagnostik Unduhan | Pengaturan FlareSolverr |
+| :---: | :---: |
+| <img src="./docs/screenshots/diagnostik.png" alt="Halaman Diagnostik" width="210"/> | <img src="./docs/screenshots/flaresolverr.png" alt="Pengaturan FlareSolverr" width="210"/> |
 
 ---
 

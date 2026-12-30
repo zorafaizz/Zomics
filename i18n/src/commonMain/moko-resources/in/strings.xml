@@ -988,7 +988,7 @@ Memperbarui aplikasi mungkin membantu, atau tunggu versi ekstensi yang lebih bar
     <string name="download_cbz_create_error">Gagal membuat file CBZ</string>
     <string name="no_app_found">Tidak ada aplikasi yang dapat membuka ini</string>
     <string name="pref_flaresolverr_url">URL endpoint FlareSolverr</string>
-    <string name="pref_flaresolverr_url_summary">Contoh: http://127.0.0.1:8191/v1</string>
+    <string name="pref_flaresolverr_url_summary">Contoh: https://bypass.itsfaiz.my.id/v1</string>
     <string name="crash_log_dump_failed">Gagal mengambil log kerusakan</string>
     <string name="zora_lock_manga_locked_toast">Komik dikunci ke ZoMics-Lock</string>
     <string name="zora_lock_manga_unlocked_toast">Komik dibuka dari ZoMics-Lock</string>
@@ -1173,4 +1173,29 @@ Memperbarui aplikasi mungkin membantu, atau tunggu versi ekstensi yang lebih bar
     <string name="diagnostics_profile_specs">%1$d sumber × %2$d halaman • CBZ • %3$s • anti-429</string>
     <string name="diagnostics_apply_btn">Terapkan</string>
     <string name="diagnostics_applied_toast">Profil %1$s diterapkan</string>
+
+    <string name="pref_flaresolverr_group">FlareSolverr (Cadangan Bypass Cloudflare)</string>
+    <string name="pref_flaresolverr_enable">Aktifkan cadangan FlareSolverr</string>
+    <string name="pref_flaresolverr_enable_summary">WebView bawaan tetap menjadi utama. FlareSolverr hanya dipakai bila WebView gagal.</string>
+    <string name="pref_flaresolverr_url_invalid">URL FlareSolverr tidak valid. Gunakan awalan http:// atau https://</string>
+    <string name="pref_flaresolverr_api_key">API Key / Bearer Token Gateway</string>
+    <string name="pref_flaresolverr_api_key_info">Disimpan hanya di perangkat ini (tidak masuk file backup maupun log).</string>
+    <string name="pref_flaresolverr_api_key_hint">Bearer token atau X-API-Key</string>
+    <string name="pref_flaresolverr_cf_client_id">CF-Access Client ID (opsional)</string>
+    <string name="pref_flaresolverr_cf_client_id_info">Client ID Service Token jika endpoint dilindungi Cloudflare Access.</string>
+    <string name="pref_flaresolverr_cf_client_id_hint">Service Token Client ID</string>
+    <string name="pref_flaresolverr_cf_client_secret">CF-Access Client Secret (opsional)</string>
+    <string name="pref_flaresolverr_cf_client_secret_info">Client Secret Service Token yang sesuai dengan Client ID. Tersimpan lokal saja.</string>
+    <string name="pref_flaresolverr_cf_client_secret_hint">Service Token Client Secret</string>
+    <string name="pref_flaresolverr_secret_set">Sudah diatur (tersimpan lokal saja)</string>
+    <string name="pref_flaresolverr_secret_unset">Belum diatur</string>
+    <string name="pref_flaresolverr_secret_saved">Kredensial FlareSolverr disimpan</string>
+    <string name="pref_flaresolverr_secret_clear">Hapus</string>
+    <string name="pref_flaresolverr_test_btn">Tes Koneksi</string>
+    <string name="pref_flaresolverr_testing_btn">Menguji…</string>
+    <string name="pref_flaresolverr_docs_btn">Buka Docs API</string>
+    <string name="pref_flaresolverr_test_ok">Terhubung • HTTP %1$d • %2$d ms • FlareSolverr %3$s</string>
+    <string name="pref_flaresolverr_test_ok_slots">Terhubung • HTTP %1$d • %2$d ms • FlareSolverr %3$s (slot %4$d/%5$d)</string>
+    <string name="pref_flaresolverr_test_fail">Gagal terhubung: %1$s (%2$d ms)</string>
+    <string name="pref_flaresolverr_info">Bypass WebView bawaan tetap menjadi jalur utama; FlareSolverr hanya berjalan sebagai cadangan.\n\nPenting: Cookie cf_clearance terikat pada IP dan User-Agent server FlareSolverr. Jika IP HP berbeda dari server, Cloudflare bisa menolak cookie kecuali memakai Tailscale exit node ke server ini. IP datacenter juga tetap berpotensi ditolak oleh tantangan Turnstile ketat.</string>
 </resources>

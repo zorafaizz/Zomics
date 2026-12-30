@@ -26,7 +26,17 @@ class NetworkHelper(
 
     val cookieJar = AndroidCookieJar()
 
-    private fun clientBuilder(): OkHttpClient.Builder = run {
+    val flareSolverrClient: FlareSolverrClient by lazy {
+        FlareSolverrClient(
+            preferences = preferences,
+            saveCookies = cookieJar::saveFromResponse,
+            getCookies = cookieJar::get,
+            baseClient = clientBuilder(enableHostUaOverride = false).build(),
+            defaultUserAgentProvider = ::defaultUserAgentProvider,
+        )
+    }
+
+    private fun clientBuilder(enableHostUaOverride: Boolean = true): OkHttpClient.Builder = run {
         val builder = OkHttpClient.Builder()
             .cookieJar(cookieJar)
             .connectTimeout(30.seconds)
@@ -39,7 +49,14 @@ class NetworkHelper(
                 ),
             )
             .addInterceptor(UncaughtExceptionInterceptor())
-            .addInterceptor(UserAgentInterceptor(::defaultUserAgentProvider))
+            .addInterceptor(
+                UserAgentInterceptor(
+                    defaultUserAgentProvider = ::defaultUserAgentProvider,
+                    hostUserAgentProvider = { host ->
+                        if (enableHostUaOverride) flareSolverrClient.getUserAgentForHost(host) else null
+                    },
+                ),
+            )
 
         if (preferences.proxyEnabled.get()) {
             val host = preferences.proxyHost.get().trim()
@@ -60,6 +77,9 @@ class NetworkHelper(
                 if (preferences.redactSensitiveHeaders.get()) {
                     redactHeader("Authorization")
                     redactHeader("Auth")
+                    redactHeader("X-API-Key")
+                    redactHeader("CF-Access-Client-Id")
+                    redactHeader("CF-Access-Client-Secret")
                 }
             }
             builder.addNetworkInterceptor(httpLoggingInterceptor)
@@ -85,7 +105,13 @@ class NetworkHelper(
     val client: OkHttpClient by lazy {
         clientBuilder()
             .addInterceptor(
-                CloudflareInterceptor(context, cookieJar, scope, ::defaultUserAgentProvider),
+                CloudflareInterceptor(
+                    context = context,
+                    cookieManager = cookieJar,
+                    scope = scope,
+                    defaultUserAgentProvider = ::defaultUserAgentProvider,
+                    flareSolverrClient = flareSolverrClient,
+                ),
             )
             .build()
     }
